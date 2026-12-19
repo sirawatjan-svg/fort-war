@@ -1609,30 +1609,54 @@ const SND=(()=>{
   }
   const V=(x,o)=>{ o=o||{}; const sc=x===undefined?1:(x<-.05||x>1.05?.3:1); return {pan:x===undefined?0:clamp((x-.5)*1.6,-1,1),vol:sc}; };
 
+  // เครื่องโลหะแบบไทย: ส่วนเสียงไม่ลงตัวกันทำให้ฟังเป็นโลหะ
+  function metal(at,pan,v,f,d,parts){ parts.forEach(([r,g,l])=>tone(f*r,d*l,'sine',v*g,{pan,at,a:.002})); }
+  const gong=(at,pan,v,n,d)=>metal(at,pan,v,hz(n+12),d,[[1,1,1],[1.483,.55,.8],[2.01,.4,.6],[2.74,.22,.4],[.5,.6,1]]);
+  const bell=(at,pan,v,n,d)=>metal(at,pan,v,hz(n),d,[[1,1,1],[2.76,.3,.45],[5.4,.1,.25]]);
+  const ching=(at,pan,v)=>{ metal(at,pan,v*.8,2350,.7,[[1,1,1],[1.41,.7,.8],[2.13,.4,.5]]); noise(.05,7000,v*.7,{pan,at,type:'highpass'}); };
+  const clang=(at,pan,v,f,d)=>metal(at,pan,v,f,d,[[1,1,1],[1.593,.8,.8],[2.136,.6,.6],[2.917,.35,.4]]);
+  function duck(sec){ if(!ac||!on.m) return; const t=ac.currentTime; mus.gain.cancelScheduledValues(t); mus.gain.setTargetAtTime(.16,t,.06); mus.gain.setTargetAtTime(.34,t+sec,.35); }
+
   /* ---------- เอฟเฟกต์ ---------- */
   const fx={
     atk(kind,x,at=0){ if(!ok()||!limit('atk'+kind,90)) return; const p=V(x), v=p.vol, o={pan:p.pan,at};
-      if(kind==='tank'){ tone(140,.14,'square',.16*v,{...o,sl:60,lp:900}); noise(.1,500,.14*v,o); }
-      else if(kind==='carry'){ tone(520,.09,'sawtooth',.1*v,{...o,sl:130,lp:2400}); noise(.12,1800,.16*v,{...o,type:'highpass'}); }
-      else if(kind==='mage'){ tone(900,.18,'sine',.12*v,{...o,sl:1500}); tone(1350,.14,'triangle',.07*v,{...o,at:at+.03,sl:700}); }
-      else { tone(880,.16,'sine',.1*v,o); tone(1320,.2,'sine',.07*v,{...o,at:at+.06}); } },
-    skill(kind,x){ if(!ok()) return; const p=V(x), v=p.vol, o={pan:p.pan};
-      if(kind==='tank'){ tone(80,.7,'sine',.5*v,{...o,at:.45,sl:30}); noise(.9,260,.45*v,{...o,at:.45,type:'lowpass',sl:80}); tone(300,.3,'sawtooth',.1*v,{...o,sl:90,lp:700}); }
-      else if(kind==='mage'){ tone(300,.5,'sawtooth',.1*v,{...o,sl:1400,lp:3000}); noise(.5,800,.1*v,{...o,sl:4000}); noise(.5,3000,.4*v,{...o,at:.52,type:'highpass'}); tone(70,.5,'square',.3*v,{...o,at:.52,sl:35}); }
-      else if(kind==='carry'){ for(let i=0;i<7;i++){ noise(.1,2000,.28*v,{...o,at:.5+i*.06,type:'highpass'}); tone(260,.1,'sawtooth',.12*v,{...o,at:.5+i*.06,sl:70,lp:1500}); } tone(120,.6,'sine',.3*v,{...o,at:.5,sl:50}); }
-      else { [72,76,79,84,88].forEach((n,i)=>{ tone(hz(n),.7,'sine',.14*v,{...o,at:.3+i*.1}); tone(hz(n+12),.5,'triangle',.05*v,{...o,at:.3+i*.1}); }); } },
+      if(kind==='tank'){ /* ดาบ+โล่: ลมฟันก่อน แล้วเหล็กกระทบ */ noise(.14,700,.3*v,{...o,at:Math.max(0,at-.1),sl:3200,q:1.4,a:.08}); tone(150,.16,'sine',.42*v,{...o,sl:60}); clang(at,p.pan,.13*v,620,.22); noise(.07,2600,.22*v,o); }
+      else if(kind==='carry'){ /* ปืนคาบศิลา: ชนวนแตก+ตูม */ noise(.035,4200,.6*v,{...o,type:'highpass',a:.001}); noise(.2,900,.42*v,{...o,type:'lowpass',sl:140,a:.002}); tone(190,.14,'square',.16*v,{...o,sl:55,lp:900}); }
+      else if(kind==='mage'){ /* ลูกไฟเวทสีฟ้า: วิ้งพุ่ง+ประกายไฟ */ tone(700,.2,'sine',.3*v,{...o,sl:1900}); tone(1045,.22,'triangle',.14*v,{...o,at:at+.02,sl:520}); noise(.16,2400,.16*v,{...o,sl:6500,q:3}); }
+      else { /* ดอกบัว: ดีดนุ่ม+กระดิ่ง */ bell(at,p.pan,.2*v,81,.3); bell(at+.07,p.pan,.13*v,88,.3); noise(.1,1400,.08*v,{...o,q:2}); } },
+    skill(kind,x){ if(!ok()) return; const p=V(x), v=p.vol, o={pan:p.pan}, H=.53;   /* H = จังหวะภาพกระแทก */
+      duck(kind==='support'?2.2:1.7);
+      if(kind==='tank'){ /* ยันต์ปฐพี: ฆ้องลงยันต์ → เงื้อ → ทุบดิน แผ่นดินแยก หินร่วง */
+        gong(0,p.pan,.2*v,45,1.1); tone(55,H,'sawtooth',.16*v,{...o,sl:130,lp:380,a:H*.8});
+        tone(95,1.1,'sine',.8*v,{...o,at:H,sl:28}); noise(.14,1700,.45*v,{...o,at:H,a:.001}); noise(1.2,420,.6*v,{...o,at:H,type:'lowpass',sl:60}); gong(H,p.pan,.24*v,38,1.6);
+        [.09,.17,.27,.36,.49,.63,.8].forEach((d,i)=>noise(.07,900+(i*547)%1500,(.24-i*.022)*v,{...o,at:H+d,q:2.5})); }
+      else if(kind==='mage'){ /* มหายันต์ฟ้า: สะสมประจุ → ร่ายลงพื้น → ฟ้าผ่า 4 สาย (ภาพฟ้าผ่าที่ H+.5) */
+        const Z=H+.5; tone(180,Z,'sawtooth',.14*v,{...o,sl:1500,lp:3200,a:Z*.85}); noise(Z,500,.16*v,{...o,sl:6000,q:2,a:Z*.85});
+        
+        bell(H,p.pan,.16*v,76,.5); bell(H,p.pan,.1*v,83,.5);
+        noise(.45,5200,.7*v,{...o,at:Z,type:'lowpass',sl:380,a:.001}); noise(.06,2400,.5*v,{...o,at:Z+.03,q:.6,a:.001});
+        noise(2.0,520,.62*v,{...o,at:Z+.04,type:'lowpass',sl:70,a:.02}); [.2,.47,.66,1.0,1.3].forEach((d,i)=>noise(.5,240-i*24,(.7-i*.11)*v,{...o,at:Z+d,type:'lowpass',sl:55,a:.09})); tone(52,1.5,'sine',.45*v,{...o,at:Z,sl:28}); }
+      else if(kind==='carry'){ noise(1.3,240,.7*v,{...o,at:H,type:'lowpass',sl:50,a:.004}); noise(.9,800,.3*v,{...o,at:H+.05,type:'lowpass',sl:200,a:.12}); tone(58,1.1,'sine',.45*v,{...o,at:H,sl:30}); /* กระสุนเพลิงยันต์: ง้างนก+จุดชนวน → ปืนใหญ่ → ลำเพลิงคำราม */
+        clang(.02,p.pan,0.068*v,1500,.08); clang(.17,p.pan,0.084*v,1900,.08); noise(H-.1,3500,0.106*v,{...o,at:.1,sl:8000,type:'highpass',a:H*.7});
+        noise(.05,3800,0.608*v,{...o,at:H,type:'highpass',a:.001}); noise(.5,1400,0.532*v,{...o,at:H,type:'lowpass',sl:110,a:.002}); tone(130,.7,'sine',0.570*v,{...o,at:H,sl:34});
+        noise(.85,1100,0.319*v,{...o,at:H+.04,sl:320,q:.7,a:.05}); tone(210,.8,'sawtooth',0.099*v,{...o,at:H+.04,sl:80,lp:1100,a:.05});
+        [.2,.31,.4,.52,.61,.72].forEach((d,i)=>noise(.03,2200+(i*811)%2600,0.152*v,{...o,at:H+d,q:4})); }
+      else { /* บงกชคืนชีพ: ฉิ่ง → บัวบาน ระฆังไล่ขึ้น เสียงอุ่นโอบ */
+        ching(0,p.pan,.14*v); tone(hz(48),1.9,'sine',.2*v,{...o,a:H}); tone(hz(55),1.9,'sine',.13*v,{...o,a:H});
+        ching(H,p.pan,.2*v); gong(H,p.pan,.13*v,60,1.5); [72,76,79,84,88,91].forEach((n,i)=>bell(H+i*.11,p.pan,.19*v,n,1));
+        noise(1.2,3000,.09*v,{...o,at:H,sl:9000,q:1.5,a:.4}); } },
     structHit(x){ if(!ok()||!limit('sh',110)) return; const p=V(x); tone(110,.12,'square',.14*p.vol,{pan:p.pan,sl:55,lp:700}); noise(.09,900,.12*p.vol,{pan:p.pan}); },
     minionHit(x){ if(!ok()||!limit('mh',160)) return; const p=V(x); noise(.05,1500,.05*p.vol,{pan:p.pan}); tone(260,.05,'triangle',.04*p.vol,{pan:p.pan,sl:150}); },
     structBreak(x){ if(!ok()) return; const p=V(x), o={pan:p.pan}; noise(1.4,500,.55,{...o,type:'lowpass',sl:60}); noise(.5,2500,.3,{...o,type:'highpass'}); tone(95,1.2,'sine',.5,{...o,sl:28}); [0,.18,.33].forEach(t=>noise(.25,1200,.18,{...o,at:t+.2})); },
-    die(x){ if(!ok()||!limit('die',200)) return; const p=V(x); tone(420,.55,'sawtooth',.14*p.vol,{pan:p.pan,sl:90,lp:1500}); noise(.2,700,.1*p.vol,{pan:p.pan}); },
+    die(x){ if(!ok()||!limit('die',200)) return; const p=V(x); tone(420,.55,'sawtooth',.6*p.vol,{pan:p.pan,sl:90,lp:1500}); noise(.2,700,.26*p.vol,{pan:p.pan}); },
     respawn(x){ if(!ok()||!limit('rsp',200)) return; const p=V(x); [67,71,74,79].forEach((n,i)=>tone(hz(n),.3,'triangle',.1*p.vol,{pan:p.pan,at:i*.07})); },
     banner(team){ if(!ok()||!limit('ban',500)) return; noise(.5,400,.22,{sl:5000,q:.8}); [team?55:60,team?58:64].forEach((n,i)=>tone(hz(n),.35,'triangle',.12,{at:.2+i*.12})); },
     horn(){ if(!ok()) return; [0,.45].forEach((t,i)=>{ tone(i?196:147,.7,'sawtooth',.16,{at:t,lp:900,a:.08}); tone(i?294:220,.7,'square',.06,{at:t,lp:700,a:.08}); }); noise(.3,200,.1,{at:.9,type:'lowpass'}); },
     win(team){ if(!ok()) return; const n=[60,64,67,72,76,79,84]; n.forEach((m,i)=>{ tone(hz(m),.5,'triangle',.18,{at:i*.11}); tone(hz(m)*2,.4,'sine',.05,{at:i*.11}); });
       [0,.5,.9].forEach(t=>{ tone(90,.5,'sine',.5,{at:t,sl:45}); noise(.25,300,.2,{at:t,type:'lowpass'}); }); [72,76,79,84].forEach(m=>tone(hz(m),1.6,'sawtooth',.07,{at:.8,lp:2200,a:.05})); },
-    correct(){ if(!ok()) return; tone(hz(76),.16,'sine',.2); tone(hz(83),.34,'sine',.2,{at:.09}); tone(hz(95),.3,'triangle',.06,{at:.09}); },
-    wrong(){ if(!ok()) return; tone(160,.25,'sawtooth',.14,{sl:100,lp:800}); tone(150,.3,'square',.07,{at:.12,sl:90,lp:600}); },
-    turn(){ if(!ok()) return; [72,76,79,84].forEach((n,i)=>{ tone(hz(n),.28,'triangle',.2,{at:i*.1}); tone(hz(n+12),.2,'sine',.06,{at:i*.1}); }); },
+    correct(){ if(!ok()) return; tone(hz(76),.16,'sine',.42); tone(hz(83),.34,'sine',.42,{at:.09}); tone(hz(95),.3,'triangle',.13,{at:.09}); },
+    wrong(){ if(!ok()) return; tone(160,.25,'sawtooth',.44,{sl:100,lp:1100}); tone(150,.3,'square',.22,{at:.12,sl:90,lp:600}); },
+    turn(){ if(!ok()) return; [72,76,79,84].forEach((n,i)=>{ tone(hz(n),.28,'triangle',.34,{at:i*.1}); tone(hz(n+12),.2,'sine',.12,{at:i*.1}); }); },
     ready(){ if(!ok()||!limit('rdy',800)) return; tone(hz(88),.12,'sine',.16); tone(hz(95),.28,'sine',.14,{at:.1}); },
     press(){ if(!ok()) return; noise(.35,500,.22,{sl:5000}); tone(hz(60),.4,'sawtooth',.1,{sl:hz(84),lp:2600}); },
     click(){ if(!ok()) return; tone(900,.04,'square',.06); },
@@ -1671,7 +1695,7 @@ const SND=(()=>{
     if(play&&!playing){ playing=true; step=0; nextT=ac.currentTime+.1; mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(on.m?.34:0,ac.currentTime,.3); clearInterval(mTimer); mTimer=setInterval(sched,120); sched(); }
     else if(!play&&playing){ playing=false; clearInterval(mTimer); }
   }
-  function fadeOut(){ if(ac) mus.gain.setTargetAtTime(0,ac.currentTime,.4); }
+  function fadeOut(){ if(ac){ mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(0,ac.currentTime,.4); } }
   function setOn(k,v){ on[k]=v; if(!ac) return; if(k==='m') mus.gain.setTargetAtTime(v?.34:0,ac.currentTime,.1); else sfx.gain.setTargetAtTime(v?.9:0,ac.currentTime,.05); }
   return { unlock, music, fadeOut, setOn, on, ...fx, state:()=>ac&&ac.state, level:()=>{ if(!an) return -1; const d=new Float32Array(1024); an.getFloatTimeDomainData(d); let r=0; for(const x of d) r+=x*x; return Math.sqrt(r/1024); } };
 })();
@@ -2149,12 +2173,16 @@ function phoneMain(){
   $('phone').remove();
   { const l=E_('link','','fwkanit'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap'; document.head.appendChild(l); }
   document.head.appendChild(E_('style',"#ph{background:linear-gradient(#16205a,#222c66 55%,#141b45)!important;font-family:Kanit,'Leelawadee UI',Tahoma,sans-serif}#ph h2{font-size:38px;font-weight:700;line-height:1.3;margin:18px 0 6px;color:#fff;text-shadow:0 4px 0 #070b22}#ph input{background:#0d1236;border:3px solid #070b22;border-radius:0;color:#fff}#ph button{background:#343f85;border:0;border-bottom:5px solid #141a45;border-radius:0;font-weight:700;color:#fff}#ph .slots button.red{background:#7a2b46;border-bottom-color:#47162a}#ph .slots button.on{background:#ffc93c;color:#2b1a00;border-bottom-color:#a86f00}#ph #jgo{background:linear-gradient(#7eeaf8,#2fc4e4);color:#06222e;border-bottom:7px solid #12708a;font-size:20px;margin-top:14px}#pbar{background:#0d1236;border:2px solid #070b22;border-radius:0}#pbar i{background:linear-gradient(#ffe17a,#f5b301)}#pbar b{text-shadow:0 1px 3px #000}#ph #cap{color:#c3c9ee}#pq{background:#222c66;border-top:3px solid #5563b4;padding:10px}#ph #pa button.good{background:#1f8a4c;border-bottom-color:#0f4a28}#ph #pa button.bad{background:#a32d40;border-bottom-color:#5a1420}#view canvas{border:3px solid #ffc93c;border-radius:0}#turn{background:#ffc93c;color:#2b1a00}#stick{background:#0d1236;border:3px solid #5563b4}#knob{background:#ffc93c}#ph #hit{background:#a32d40;border-bottom-color:#5a1420;border-radius:50%}#ph #psk.ready{background:linear-gradient(#ffe17a,#f5b301);color:#2b1a00}#res h2{color:#ffc93c!important}"));
+  document.head.appendChild(E_('style',"html,body{overflow:hidden;overscroll-behavior:none}#ph{position:fixed!important;inset:0!important;width:auto!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;overflow:auto!important;text-align:center;box-sizing:border-box}#ph *{box-sizing:border-box}#ph [hidden]{display:none!important}#ph p{margin:0}#ph #join{display:flex;gap:18px;min-height:100%;padding:10px 16px;align-items:center;max-width:900px;margin:0 auto}#ph .jl{flex:0 0 36%;display:flex;flex-direction:column;gap:8px}#ph .jr{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}#ph h2{font-size:clamp(26px,9vh,40px);margin:0}#ph h2 span{color:#ffc93c}#ph input{width:100%;font-size:18px;padding:8px 10px;margin:0;text-align:center}#ph #je{color:#ff9a9a;min-height:18px;font-size:14px}#ph .slots{display:grid!important;grid-template-columns:repeat(4,1fr);gap:8px;margin:0}#ph .slots button{min-height:clamp(46px,19vh,74px);padding:4px 2px;font-size:14px;margin:0;width:auto}#ph #jgo{width:100%;margin:2px 0 0;padding:10px}#ph #game{height:100%;display:flex;flex-direction:column;padding:6px 10px;position:relative}#ph #top{display:flex;gap:10px;align-items:center;position:relative;z-index:3}#ph #who{font-size:15px;white-space:nowrap;text-shadow:0 2px 4px #000}#ph #pbar{flex:1;margin:0;height:24px;position:relative}#ph #snd{font-size:12px;padding:3px 8px;margin:0;width:auto}#ph #cap{font-size:13px;margin:3px 0;position:relative;z-index:3;text-shadow:0 2px 4px #000;min-height:18px}#ph #ask{flex:1;min-height:0;display:flex;gap:10px}#ph #pq{flex:0 0 40%;margin:0;display:flex;align-items:center;justify-content:center;font-size:clamp(15px,5.4vh,22px);line-height:1.4;overflow:auto;padding:8px 12px}#ph #pa{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px}#ph #pa button{width:100%;height:100%;margin:0;text-align:center;font-size:clamp(14px,4.8vh,19px);line-height:1.35;overflow:auto;padding:6px 10px}#ph #pa button.on{outline:3px solid #ffc93c;outline-offset:-3px}#ph #pm{font-size:14px;min-height:20px;margin:3px 0 0}#ph #ctl{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;background:#0d1236;z-index:1}#ph #view{position:absolute;inset:0;margin:0;width:auto;height:auto;max-width:none}#ph #view canvas{width:100%!important;height:100%!important;max-width:none!important;display:block;border:0;margin:0;object-fit:cover}#ph #turn{position:absolute;left:50%;top:34%;transform:translateX(-50%);z-index:4;white-space:nowrap;padding:8px 22px;font-size:26px;font-weight:700;right:auto;bottom:auto}#ph #pads{position:absolute;inset:0;pointer-events:none;margin:0;display:block}#ph #pads>*{pointer-events:auto;position:absolute;margin:0;touch-action:none}#ph #stick{left:22px;bottom:16px;width:min(150px,40vh);height:min(150px,40vh);border-radius:50%;background:#0d1236aa}#ph #stick #knob{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%}#ph #hit{right:22px;bottom:16px;width:min(108px,30vh);height:min(108px,30vh);border-radius:50%;font-size:28px;padding:0}#ph #psk{right:calc(min(108px,30vh) + 38px);bottom:16px;width:min(92px,26vh);height:min(92px,26vh);border-radius:50%;font-size:12px;line-height:1.35;padding:6px;border:3px solid #070b22;opacity:1!important}#ph #psk:disabled{background:#222c66ee;color:#dfe3ff}#ph #psk{white-space:pre-line}#ph #cap:not(:empty){align-self:center;background:#0d1236cc;padding:1px 14px;color:#fff}#ph #res{flex:1;min-height:0;overflow:auto}#rot{display:none;position:fixed;inset:0;z-index:20;background:#141b45;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:30px;color:#fff}#rot svg{width:96px;height:96px;color:#ffc93c}#rot b{font-size:24px}#ph #rot p{color:#c3c9ee;font-size:15px}@media (orientation:portrait){#ph #rot{display:flex}}"));
+  const wide=()=>{ if(!matchMedia('(pointer:coarse)').matches||document.fullscreenElement) return; const el=document.documentElement; if(el.requestFullscreen) el.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{}); };
   const store=sessionStorage, pid=store.getItem('fw-pid')||'p'+Math.random().toString(36).slice(2,9); store.setItem('fw-pid',pid);
-  const ph=E_('div',`<div id="join"><h2>ศึกป้อมความรู้</h2><input id="jc" inputmode="numeric" maxlength="4" placeholder="รหัสห้อง 4 ตัว"><input id="jn" maxlength="12" placeholder="ชื่อเล่น"><p style="margin-top:10px">เลือกตำแหน่ง</p><div class="slots" id="js"></div><p id="je" style="color:#ff9a9a"></p><button id="jgo" style="width:100%">เข้าห้อง</button></div>
-    <div id="game" hidden><b id="who"></b> <button id="snd" style="padding:2px 10px;font-size:13px">เสียง: เปิด</button><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
+  const ph=E_('div',`<div id="join"><div class="jl"><h2>ศึกป้อม<span>ความรู้</span></h2><input id="jc" inputmode="numeric" maxlength="4" placeholder="รหัสห้อง 4 ตัว"><input id="jn" maxlength="12" placeholder="ชื่อเล่น"><p id="je"></p></div>
+    <div class="jr"><p>เลือกตำแหน่ง</p><div class="slots" id="js"></div><button id="jgo">เข้าห้อง</button></div></div>
+    <div id="game" hidden><div id="top"><b id="who"></b><div id="pbar"><i id="pw"></i><b id="pn"></b></div><button id="snd">เสียง: เปิด</button></div><p id="cap"></p>
       <div id="ask"><p id="pq"></p><div id="pa"></div></div>
-      <div id="ctl" hidden><div id="view"><div id="turn" hidden>ถึงตาคุณแล้ว!</div></div><div id="pads"><div id="stick"><i id="knob"></i></div><button id="hit">ตี</button></div><button id="psk"></button></div>
-      <p id="pm"></p><div id="res" hidden></div></div>`,'ph');
+      <div id="ctl" hidden><div id="view"><div id="turn" hidden>ถึงตาคุณแล้ว!</div></div><div id="pads"><div id="stick"><i id="knob"></i></div><button id="psk"></button><button id="hit">ตี</button></div></div>
+      <p id="pm"></p><div id="res" hidden></div></div>
+    <div id="rot"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6M8 40a22 22 0 0 0 8 16m0 0H9m7 0v-7"/></svg><b>หมุนโทรศัพท์เป็นแนวนอน</b><p>ถ้าหมุนแล้วภาพไม่เปลี่ยน ให้เปิด "หมุนหน้าจออัตโนมัติ"</p></div>`,'ph');
   document.body.appendChild(ph);
   $('view').prepend(cv); cv.onclick=null; cv.removeAttribute('style');
   addEventListener('keydown',e=>e.stopImmediatePropagation(),true);
@@ -2176,7 +2204,7 @@ function phoneMain(){
     Net.on(R+'/snap',v=>{ if(v) apply(JSON.parse(v)); });
     try{ await navigator.wakeLock.request('screen'); }catch{}
   }
-  $('jgo').onclick=()=>{ const c=$('jc').value.trim(), n=$('jn').value.trim(); if(c.length!==4||!n||slot<0){ $('je').textContent='ใส่รหัส ชื่อ และเลือกตำแหน่งก่อน'; return; } join(c,n,slot); };
+  $('jgo').onclick=()=>{ wide(); const c=$('jc').value.trim(), n=$('jn').value.trim(); if(c.length!==4||!n||slot<0){ $('je').textContent='ใส่รหัส ชื่อ และเลือกตำแหน่งก่อน'; return; } join(c,n,slot); };
   try{ const j=JSON.parse(store.getItem('fw-join')||'null'); if(j&&(!q.get('room')||q.get('room')===j[0])) join(...j); }catch{}
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&R){ Net.set(R+'/players/'+pid,me); Net.onDisconnectSet(R+'/players/'+pid+'/off',true); } });
 
@@ -2191,7 +2219,7 @@ function phoneMain(){
     { const r=S.res; $('res').hidden=!r; if(r) $('res').innerHTML='<h2 style="margin-top:14px">'+(r.won?'ทีมคุณชนะ!':'จบเกมแล้ว')+'</h2><div style="font-size:54px;font-weight:bold">อันดับ '+r.rank+'</div><p>จากผู้เล่น '+r.total+' คน · <b>'+r.score+' คะแนน</b></p><p>ตอบถูก '+r.right+' จาก '+r.answered+' ข้อ<br>ล้มศัตรู '+r.kills+' ครั้ง · ใช้สกิล '+r.skills+' ครั้ง</p>'+(r.aw&&r.aw.length?'<p style="color:#b8bab9;font-size:18px">รางวัล: '+r.aw.join(' · ')+'</p>':''); }
     $('ctl').hidden=!S.ctl||!S.play; $('ask').hidden=!$('ctl').hidden||!S.q||!S.play; $('pm').textContent=S.ctl?'':S.msg;
     if($('ctl').hidden){ pad(0,0); act.h=0; }
-    const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full; s.textContent=full?'กดใช้ '+sk+'!':sk+' · รอเพื่อนเติมพลัง'; s.classList.toggle('ready',full);
+    const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full; s.textContent=full?'กดใช้\n'+sk:sk+'\nรอพลัง'; s.classList.toggle('ready',full);
     if($('pa').dataset.n!==String(S.qn)){ $('pa').dataset.n=S.qn; $('pq').textContent=S.q; const box=$('pa'); box.textContent='';
       (S.o||[]).forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{ if(S.pick>=0) return; act.n=S.qn; act.i=i; b.classList.add('on'); }; box.appendChild(b); }); }
     else if(S.q) $('pq').textContent=S.q;
@@ -2222,9 +2250,9 @@ function phoneMain(){
     const a=arenas[0]; myU=S&&snap.list.find(u=>u.id===S.uid)||null;
     for(const u of snap.list){ const dx=u.tx-u.x, dy=u.ty-u.y, m=Math.hypot(dx,dy); if(m>400){ u.x=u.tx; u.y=u.ty; } else { const k=Math.min(1,dt*10); u.x+=dx*k; u.y+=dy*k; } if(m>3&&u.type!=='tower'&&u.type!=='base') u.walk+=dt; if(u.cast) u.cast.t+=dt; u.hit=Math.max(0,u.hit-dt*4); }
     for(const e of snap.fx) e.t+=dt; a.fx=snap.fx.filter(e=>e.t<e.d); a.over=null;
-    if(cv.width!==600||cv.height!==400){ cv.width=600; cv.height=400; }
-    frameDt=dt; c=g; g.setTransform(1,0,0,1,0,0); world0(a,0,0,600,400,430);
-    if(myU&&myU.hp>0){ const x=SX(myU.x), y=Math.max(64,SY(myU.y)-215*K); g.fillStyle='#ffe23d'; g.strokeStyle="#111a45"; g.lineWidth=6; g.beginPath(); g.moveTo(x-20,y-26); g.lineTo(x+20,y-26); g.lineTo(x,y+4); g.closePath(); g.stroke(); g.fill(); text("คุณ",x,y-30,30,"#ffe23d"); }
+    const vw=Math.round(430*Math.max(1.3,Math.min(2.4,innerWidth/innerHeight))); if(cv.width!==vw||cv.height!==430){ cv.width=vw; cv.height=430; }
+    frameDt=dt; c=g; g.setTransform(1,0,0,1,0,0); world0(a,0,0,cv.width,430,640);
+    if(myU&&myU.hp>0){ const x=SX(myU.x), y=Math.max(112,SY(myU.y)-215*K); g.fillStyle='#ffe23d'; g.strokeStyle="#111a45"; g.lineWidth=6; g.beginPath(); g.moveTo(x-20,y-26); g.lineTo(x+20,y-26); g.lineTo(x,y+4); g.closePath(); g.stroke(); g.fill(); text("คุณ",x,y-30,30,"#ffe23d"); }
   };
   /* ---------- ปุ่มบังคับ ---------- */
   let sid=null;
@@ -2232,7 +2260,8 @@ function phoneMain(){
   const st=$('stick'), set_=e=>{ const r=st.getBoundingClientRect(); let x=(e.clientX-r.left)/r.width*2-1, y=(e.clientY-r.top)/r.height*2-1; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} pad(x,y); };
   st.onpointerdown=e=>{ sid=e.pointerId; st.setPointerCapture(sid); set_(e); }; st.onpointermove=e=>{ if(e.pointerId===sid) set_(e); }; st.onpointerup=st.onpointercancel=()=>{ sid=null; pad(0,0); };
   const hb=$('hit'); hb.onpointerdown=e=>{ hb.setPointerCapture(e.pointerId); act.h=1; }; hb.onpointerup=hb.onpointercancel=()=>act.h=0;
-  $('psk').onclick=()=>{ act.sk++; SND.press(); };
+  $('psk').onclick=()=>{ act.sk++; SND.press(); SND.skill(HERO[me.slot%4]); };
+  $('rot').onclick=wide; matchMedia('(orientation:portrait)').addEventListener('change',()=>{ pad(0,0); act.h=0; });
   window.__phone={ get S(){ return S; }, get my(){ return myU; }, act };
 }
 
