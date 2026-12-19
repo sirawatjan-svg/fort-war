@@ -1703,13 +1703,14 @@ if(PHONE) phoneMain(); else hostMain();
 
 /* ================= จอครู ================= */
 function hostMain(){
-  let G=[], players={}, acts={}, P={}, teamOk, teamGoal, feed=[], banners=[], room=null, R='', sendT=0, lobT=0, uidN=0, lastSnap='';
+  let G=[], players={}, acts={}, P={}, teamOk, teamGoal, feed=[], banners=[], room=null, R='', sendT=0, lobT=0, uidN=0, lastSnap='', phase='setup', DUR=300, CTL=40, ST={}, RES=null, results=null, cdT=0;
   Net.init();
-  const aside=$('phone'); aside.innerHTML='<div class="scr"><h3>เข้าห้องด้วยรหัส</h3><div id="aside_code">....</div><p class="url" id="url"></p><p class="lb" id="count"></p><div class="lob" id="lob"></div></div>';
+  $('phone').remove();
   const gname=q=>'กลุ่ม '+q.no+' · '+ROLE[q.kind]+TEAMNAME[q.team];
   const heroOf=q=>arenas[0].units.find(u=>u.type==='hero'&&u.team===q.team&&u.kind===q.kind);
   const live=q=>q.members.filter(id=>players[id]&&!players[id].off);
   const ctrlId=q=>{ const L=q.members; for(let i=0;i<L.length;i++){ const id=L[(q.ctrl+i)%L.length]; if(players[id]&&!players[id].off){ q.ctrl=(q.ctrl+i)%L.length; return id; } } return null; };
+  const stat=id=>ST[id]||(ST[id]={right:0,wrong:0,dmg:0,hdmg:0,kills:0,skills:0,ctl:0});
   const nameOf=id=>players[id]?players[id].name:'?';
   function say(msg,team,big){ if(big){ SND.banner(team); if(/ช้างศึก/.test(msg)) setTimeout(()=>SND.horn(),500); } if(!big){ feed.unshift({msg,team,t:7}); feed.length=Math.min(feed.length,2); } else { banners.push({msg,team,t:2.6}); if(banners.length>3) banners.splice(1,1); } }
   function members(){
@@ -1719,6 +1720,8 @@ function hostMain(){
   }
   function rotate(q,why){ const n=q.members.length; if(!n) return; q.ctrl=(q.ctrl+1)%n; q.since=gameT; const id=ctrlId(q); if(id){ q.turn++; say(nameOf(id)+' ได้คุม'+ROLE[q.kind]+why,q.team,false); } }
 
+  const dmg0=damage;
+  damage=(o,d,src)=>{ const hp=o.hp; dmg0(o,d,src); if(phase==='play'&&src&&src.type==='hero'&&src.team!==o.team&&hp>0){ const q=G.find(q=>q.team===src.team&&q.kind===src.kind), id=q&&ctrlId(q); if(id){ const s=stat(id), real=Math.max(0,hp-o.hp); if(isStruct(o)) s.dmg+=real; else if(o.type==='hero'){ s.hdmg+=real; if(o.hp<=0) s.kills++; } } } };
   fakeAnswer=()=>{};
   const newMatch1=newMatch;
   newMatch=()=>{
@@ -1735,10 +1738,10 @@ function hostMain(){
     if(q.dead){ const u=heroOf(q); if(u) u.wait=Math.max(.5,u.wait-1); }
     if(teamOk[q.team]>=teamGoal[q.team]){ teamGoal[q.team]+=14; const a=arenas[0], dir=q.team?-1:1; a.units.push(mk({type:'minion',big:1,team:q.team,x:-dir*1150,y:0,hp:1100,max:1100,grow:1,face:dir,size:34,i:3})); say('ทีม'+TEAMNAME[q.team]+'เรียกช้างศึกออกรบ!',q.team,true); }
   }
-  function fire(q,by){
+  function fire(q,by,id){
     const u=heroOf(q); if(!u||u.hp<=0||u.cast||q.power<100) return false;
     load(arenas[0]); u.cdS=0; skill(u); save(arenas[0]); if(!u.cast||!u.cast.skill) return false;
-    q.power=0; q.full=0; say('กลุ่ม '+q.no+' ปล่อย'+SKN[q.kind]+'!'+(by?' ('+by+'กด)':''),q.team,true); return true;
+    q.power=0; q.full=0; if(id) stat(id).skills++; say('กลุ่ม '+q.no+' ปล่อย'+SKN[q.kind]+'!'+(by?' ('+by+'กด)':''),q.team,true); return true;
   }
 
   const botH=botThink;
@@ -1755,12 +1758,12 @@ function hostMain(){
   step=dt=>{
     const a=arenas[0];
     for(const u of a.units) if(u.type==='hero') u.cdS=99;
-    step1(dt); if(a.over) return;
+    step1(dt); if(!a.over&&gameT>=DUR){ load(a); const hp_=t=>units.filter(o=>o.team===t&&isStruct(o)).reduce((s,o)=>s+o.hp,0); finish(hp_(0)>=hp_(1),'หมดเวลา! ตัดสินจากพลังป้อมที่เหลือ'); save(a); } if(a.over) return;
     for(const q of G){
-      const u=heroOf(q); if(!u) continue; const real=live(q).length;
+      const u=heroOf(q); if(!u) continue; const real=live(q).length; { const cid=ctrlId(q); if(cid&&u.hp>0) stat(cid).ctl+=dt; }
       if(u.hp<=0&&!q.dead){ q.dead=true; u.wait=8; say(gname(q)+' ล้ม!'+(real>1?' เปลี่ยนคนคุม':''),q.team,false); if(real>1) rotate(q,' ต่อ'); }
       if(u.hp>0&&q.dead) q.dead=false;
-      if(!q.dead&&real>1&&gameT-q.since>40) rotate(q,' (ครบเวลา)');
+      if(!q.dead&&real>1&&gameT-q.since>CTL) rotate(q,' (ครบเวลา)');
       if(!real){                                                      // กลุ่มที่ยังไม่มีคน คอมพิวเตอร์เล่นแทน
         q.ans-=dt; if(q.ans<=0){ q.ans=rand(2.6,5.2); if(Math.random()<.66) correct(q); else q.streak=0; }
         if(q.power>=100&&u.hp>0){ q.full+=dt; if(q.full>1.2&&(q.full>8||a.units.some(o=>o.team!==q.team&&o.hp>0&&!isStruct(o)&&Math.hypot(o.x-u.x,o.y-u.y)<330))) fire(q); }
@@ -1777,11 +1780,11 @@ function hostMain(){
   function fromPhones(){
     for(const id in players){
       const q=G[players[id].slot]; if(!q) continue; const p=pl(id), a=acts[id]||{}, u=heroOf(q), ctl=ctrlId(q)===id&&u&&u.hp>0;
-      if((a.sk||0)!==p.sk){ p.sk=a.sk||0; if(ctl&&playing) fire(q,nameOf(id)); }
+      if((a.sk||0)!==p.sk){ p.sk=a.sk||0; if(ctl&&playing) fire(q,nameOf(id),id); }
       if(!ctl&&playing&&!arenas[0].over&&p.pick<0&&a.n===p.qn&&a.i>=0&&a.i<4){
         p.pick=a.i; p.good=p.q.correct; p.next=nowT+1.6;
-        if(a.i===p.q.correct){ p.right++; correct(q); p.msg='ถูก! เติมพลังให้'+ROLE[q.kind]+' +20%'; }
-        else { const s=qstat.get(p.q.text)||{wrong:0}; s.wrong++; qstat.set(p.q.text,s); q.streak=0; p.msg='ยังไม่ถูก ข้อต่อไปเอาใหม่'; }
+        if(a.i===p.q.correct){ p.right++; stat(id).right++; correct(q); p.msg='ถูก! เติมพลังให้'+ROLE[q.kind]+' +20%'; }
+        else { const s=qstat.get(p.q.text)||{wrong:0}; s.wrong++; stat(id).wrong++; qstat.set(p.q.text,s); q.streak=0; p.msg='ยังไม่ถูก ข้อต่อไปเอาใหม่'; }
       }
       if(p.pick>=0&&nowT>p.next) newQ(p);
     }
@@ -1790,8 +1793,8 @@ function hostMain(){
     for(const id in players){
       const q=G[players[id].slot]; if(!q) continue; const p=pl(id), u=heroOf(q), dead=!u||u.hp<=0, c=ctrlId(q), ctl=c===id&&!dead, L=live(q);
       const wait=(L.indexOf(id)-L.indexOf(c)+L.length)%L.length, over=arenas[0].over;
-      const o={slot:players[id].slot,play:playing,ctl:ctl&&!over,turn:q.turn,power:q.power,uid:u?u.id||0:0,
-        cap:over?'จบเกมแล้ว · คุณตอบถูก '+p.right+' ข้อ':ctl?'ตาคุณคุม'+(L.length>1?' · เหลือ '+Math.max(0,Math.ceil(40-(gameT-q.since)))+' วิ':''):
+      const o={slot:players[id].slot,play:playing,phase,res:phase==='end'&&RES&&RES[id]?RES[id]:null,ctl:ctl&&!over,turn:q.turn,power:q.power,uid:u?u.id||0:0,
+        cap:phase==='lobby'?'รอครูเริ่มเกม · กลุ่มของคุณมี '+q.members.length+' คน':over?'จบเกมแล้ว · คุณตอบถูก '+p.right+' ข้อ':ctl?'ตาคุณคุม'+(L.length>1?' · เหลือ '+Math.max(0,Math.ceil(CTL-(gameT-q.since)))+' วิ':''):
           (dead?'ตัวละครล้ม เกิดใหม่ใน '+Math.ceil(u?u.wait:0)+' วิ':(c?nameOf(c):'คอม')+' กำลังคุม')+(wait?' · อีก '+wait+' คิวถึงตาคุณ':''),
         qn:p.qn,q:ctl||over?'':p.q.text,o:[p.q.a,p.q.b,p.q.c,p.q.d],pick:p.pick,good:p.good,msg:p.msg};
       const s=JSON.stringify(o); if(s!==p.last){ p.last=s; Net.set(R+'/screen/'+id,o); }
@@ -1817,7 +1820,7 @@ function hostMain(){
   function board(dt){
     const a=arenas[0];
     c=g; g.setTransform(1,0,0,1,0,0); g.fillStyle='#0c1130'; g.fillRect(0,0,W,Ht);
-    const top=Ht*.07, gap=W*.005, left=Math.max(0,360-gameT);
+    const top=Ht*.07, gap=W*.005, left=Math.max(0,DUR-gameT);
     text('ศึกป้อมความรู้',W*.01,top*.72,top*.55,'#f5d58a','left');
     text('เวลา '+Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'),W/2,top*.74,top*.62,'#fff');
     if(room) text('รหัสห้อง '+room,W*.99,top*.72,top*.42,'#ffd23f','right');
@@ -1834,7 +1837,7 @@ function hostMain(){
     const b=banners[0];
     if(b&&!a.over){ b.t-=playing?dt:0; const p=ucl((2.6-b.t)/.18), o=ucl(b.t/.3), h=Ht*.075, y=wy+wh-h-Ht*.012; g.globalAlpha=o; g.save(); g.translate((1-p)*-W,0);
       g.fillStyle=b.team?'#b23342f2':'#2f55a8f2'; g.fillRect(0,y,W,h); g.fillStyle='#f5d58a'; g.fillRect(0,y,W,5); g.fillRect(0,y+h-5,W,5); text(b.msg,W/2,y+h*.68,Math.min(h*.58,W*.034),'#ffe27a'); g.restore(); g.globalAlpha=1; if(b.t<=0) banners.shift(); }
-    if(!playing&&!a.over) text(gameT?'พักเกม':'รอนักเรียนเข้าห้อง แล้วกด "เริ่มการแข่งขัน"',W/2,wy+wh*.3,Ht*.06,'#ffe27a');
+    if(!playing&&!a.over&&cdT<=0) text(gameT?'พักเกม':'พร้อมเริ่ม',W/2,wy+wh*.3,Ht*.06,'#ffe27a');
   }
   /* ---------- เสียงตามเหตุการณ์ ---------- */
   const st=new WeakMap(); let wasOver=false, tenseNow=false, tenseT=0;
@@ -1851,19 +1854,19 @@ function hostMain(){
       s.cast=u.cast; s.hp=u.hp;
     }
     if(over&&!wasOver){ wasOver=true; SND.fadeOut(); setTimeout(()=>SND.win(a.over.team),900); } if(!over) wasOver=false;
-    tenseT-=1/60; if(tenseT<=0){ tenseT=2; const left=360-gameT, low=[0,1].some(t=>{ const bs=a.units.filter(o=>o.team===t&&isStruct(o)); return bs.length&&bs.reduce((x,o)=>x+o.hp,0)<bs.reduce((x,o)=>x+o.max,0)*.4; }); tenseNow=left<70||low; }
+    tenseT-=1/60; if(tenseT<=0){ tenseT=2; const left=DUR-gameT, low=[0,1].some(t=>{ const bs=a.units.filter(o=>o.team===t&&isStruct(o)); return bs.length&&bs.reduce((x,o)=>x+o.hp,0)<bs.reduce((x,o)=>x+o.max,0)*.4; }); tenseNow=left<70||low; }
     SND.music(playing&&!over,tenseNow);
   }
-  let lastT=performance.now(), shown=true;
+  let lastT=performance.now();
   draw=()=>{
     const n=performance.now(), dt=Math.min(.05,(n-lastT)/1000); lastT=n; nowT+=dt; const a=arenas[0], all=!!a.over;
-    if(all&&!playing) clock+=dt; if(all){ a.overAt??=nowT; if(!hl) a.endT+=dt; }
-    $('hl').hidden=!all;
-    const lobby=!gameT; if(lobby!==shown){ shown=lobby; aside.hidden=!lobby; aside.style.display=lobby?'':'none'; resize(); }
+    if(all&&!playing) clock+=dt; if(all){ a.overAt??=nowT; if(!hl&&phase==='play') a.endT+=dt; }
+    $('hl').hidden=!all||phase!=='play'; if($('sum')) $('sum').hidden=$('hl').hidden;
+    if(cdT>0){ const was=Math.ceil(cdT); cdT-=dt; if(cdT>0){ $('cd').textContent=Math.ceil(cdT); if(Math.ceil(cdT)!==was) SND.click(); } else { $('cd').textContent='ลุย!'; playing=true; label(); setTimeout(()=>{ $('cd').hidden=true; },700); } }
     sfxScan(a,all); fromPhones();
-    sendT+=dt; if(room&&sendT>.1){ sendT=0; if(Object.keys(players).length){ snapshot(); toPhones(); } }
-    lobT+=dt; if(lobby&&lobT>.5){ lobT=0; $('count').textContent='เข้าแล้ว '+Object.keys(players).length+' คน · กลุ่มที่ว่างคอมเล่นแทน';
-      $('lob').innerHTML=G.map((q,i)=>'<div class="'+(q.team?'r':'')+'"><b>'+q.no+' '+ROLE[q.kind]+'</b>'+(q.members.map(id=>esc(nameOf(id))).join(', ')||'ว่าง')+'</div>').join(''); }
+    sendT+=dt; if(room&&sendT>.1){ sendT=0; if(Object.keys(players).length){ if(phase==='play') snapshot(); toPhones(); } }
+    lobT+=dt; if(phase==='lobby'&&lobT>.4){ lobT=0; lobbyDraw(); }
+    if(phase!=='play') return;
     if(hl) return drawHL(dt); board(dt);
   };
   cv.onclick=null; $('spd').hidden=true;
@@ -1871,17 +1874,143 @@ function hostMain(){
   for(const [k,t] of [['m','เพลง'],['s','เสียงเอฟเฟกต์']]){ const b=document.createElement('button'); b.textContent=t+': เปิด'; b.onclick=()=>{ SND.unlock(); SND.setOn(k,!SND.on[k]); b.textContent=t+': '+(SND.on[k]?'เปิด':'ปิด'); }; $('new').parentNode.insertBefore(b,$('new')); }
   addEventListener('keydown',e=>{ if(e.key>='0'&&e.key<='4') e.stopImmediatePropagation(); },true);
 
-  (async()=>{
-    await Net.ready();
-    if(!LOCAL&&!Net.uid()){ $('aside_code').textContent='ต่อไม่ได้'; $('url').textContent='ล็อกอินฐานข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; return; }
-    let code; do code='fw'+Math.floor(1000+Math.random()*9000); while(await Net.once('cw/'+code+'/meta'));
-    R='cw/'+code; await Net.set(R+'/meta',{hostUid:Net.uid(),game:'fort',t:Date.now()}); room=code.slice(2);
-    $('aside_code').textContent=room;
-    $('url').textContent=(!LOCAL&&location.protocol==='file:'?'https://sirawatjan-svg.github.io/fort-war/?':location.href.split(/[?#]/)[0]+'?play&')+'room='+room+(LOCAL?'&local=1':'');
-    Net.on(R+'/players',v=>{ players=v||{}; members(); });
-    Net.on(R+'/acts',v=>{ acts=v||{}; });
-  })();
-  window.__host={ get room(){ return room; }, get G(){ return G; }, get P(){ return P; }, heroOf, close:()=>R&&Net.remove(R) };
+  /* ================= 4 หน้า: ตั้งค่า → ล็อบบี้ → เล่น → สรุปผล ================= */
+  document.head.appendChild(E_('style',`
+  .view{position:fixed;inset:0;z-index:40;display:none;overflow:auto;background:radial-gradient(circle at 50% 0,#1a2563,#0c1130 60%);padding:0 0 40px}.view.on{display:block}
+  .vtop{display:flex;align-items:center;gap:12px;padding:12px 22px;background:#111a45;border-bottom:3px solid #d9a441}.vtop b{font-size:26px;color:#f5d58a}.grow{flex:1}
+  .vwrap{max-width:1180px;margin:0 auto;padding:22px}.vhero h1{font-size:46px;color:#ffe27a;margin:0}.vhero p{color:#aab0d8;font-size:20px;margin:6px 0 18px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card{background:#111a45;border:2px solid #d9a44188;border-radius:16px;padding:20px}.card h3{color:#f5d58a;font-size:22px;margin-bottom:10px}
+  .field{margin-bottom:16px}.field>span{display:block;color:#aab0d8;margin-bottom:6px;font-size:17px}.field select{width:100%;max-width:none}.field small{color:#8f98c8;display:block;margin-top:4px}
+  .seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:#d9a441;color:#111a45}
+  .big{font-size:22px;padding:14px 26px}.rule{list-style:none}.rule li{padding:8px 0;border-bottom:1px solid #ffffff14;font-size:18px;line-height:1.4}.rule b{color:#ffe27a}
+  .joinbox{text-align:center}#qr:empty{display:none}#qr{display:inline-block;background:#fff;padding:10px;border-radius:12px;min-height:40px}.code{font-size:84px;font-weight:bold;color:#ffd23f;letter-spacing:8px;line-height:1.1;margin:8px 0}.url{word-break:break-all;font-size:15px;color:#9cc6ff}
+  .slotgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.slotc{background:#19225a;border-radius:12px;padding:10px 12px;min-height:76px}.slotc.r{background:#4a1a2a}.slotc h4{font-size:17px;color:#f5d58a;margin-bottom:4px}
+  .chip{display:inline-block;background:#ffffff1c;border-radius:999px;padding:4px 12px;margin:3px;font-size:17px;cursor:pointer}.chip:hover{background:#ff6b6b66}.empty{color:#8f98c8;font-size:16px}
+  #cd{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0c1130cc;font-size:200px;font-weight:bold;color:#ffe27a}
+  .teambar{border-radius:16px;padding:16px;font-size:34px;font-weight:bold;color:#ffe27a;text-align:center}.teambar small{display:block;color:#fff;font-size:20px;font-weight:normal;margin-top:4px}
+  .podium{display:flex;justify-content:center;align-items:flex-end;gap:16px;margin:26px 0;min-height:310px}.pod{width:250px;text-align:center;opacity:0;transform:translateY(40px);transition:all .6s}.pod.show{opacity:1;transform:none}
+  .pod .bl{border-radius:14px 14px 0 0;padding:16px 8px;box-sizing:border-box;background:linear-gradient(#2a3a8c,#19225a);border:2px solid #d9a441}.pod.p1 .bl{height:290px;background:linear-gradient(#e0a100,#8a5a00)}.pod.p2 .bl{height:240px}.pod.p3 .bl{height:200px}
+  .pod .n{font-size:54px;font-weight:bold;color:#ffe27a}.pod .nm{font-size:26px;font-weight:bold;word-break:break-word}.pod .rl{font-size:16px;color:#cfd6ff}.pod .sc{font-size:30px;color:#fff;margin-top:6px}
+  .award{display:flex;gap:18px;align-items:center;justify-content:center;background:#19225a;border:2px solid #ffd23f;border-radius:16px;padding:16px 26px;margin:12px auto;max-width:720px;text-align:left}.award .t{font-size:34px;font-weight:bold;color:#ffe27a}
+  table.tb{width:100%;border-collapse:collapse;font-size:18px}.tb th{color:#f5d58a;text-align:left;border-bottom:2px solid #d9a441;padding:6px}.tb td{padding:6px;border-bottom:1px solid #ffffff14}
+  .miss{background:#19225a;border-radius:12px;padding:12px 16px;margin:10px 0;text-align:left}.miss em{color:#8ff0a4;font-style:normal;display:block;margin-top:4px}
+  #confetti{position:fixed;inset:0;z-index:70;pointer-events:none}`));
+  const ov=E_('div',`
+  <section class="view on" id="v-setup"><div class="vtop"><b>ศึกป้อมความรู้</b><span class="grow"></span></div><div class="vwrap">
+    <div class="vhero"><h1>ศึกป้อมความรู้</h1><p>เกมตอบคำถามทั้งห้อง นักเรียนผลัดกันบังคับตัวละคร ที่เหลือตอบคำถามเติมพลังให้ทีม</p></div>
+    <div class="two"><div class="card">
+      <div class="field"><span>ชุดคำถาม</span><select id="s-set"></select><small id="s-info"></small></div>
+      <div class="field"><span>เวลาแข่ง</span><div class="seg" id="s-dur"><button data-v="240">4 นาที</button><button data-v="300" class="on">5 นาที</button><button data-v="360">6 นาที</button></div></div>
+      <div class="field"><span>เวลาคุมตัวละครต่อตา (ถ้ากลุ่มมีหลายคน)</span><div class="seg" id="s-ctl"><button data-v="30">30 วิ</button><button data-v="40" class="on">40 วิ</button><button data-v="60">60 วิ</button></div></div>
+      <button class="big" id="b-create" style="width:100%">สร้างห้อง</button><p id="s-err" style="color:#ff9a9a;margin-top:8px"></p></div>
+    <div class="card"><h3>กติกาสั้น ๆ</h3><ul class="rule">
+      <li><b>8 ตำแหน่ง</b> ทีมน้ำเงินกับทีมแดง ทีมละ 4 ตัวละคร นักเรียนเลือกตำแหน่งบนมือถือ</li>
+      <li><b>คนที่ได้คุม</b> ลากจอยเดินและกดตี ตัวละครล้มหรือครบเวลา สลับคนถัดไป</li>
+      <li><b>คนที่ไม่ได้คุม</b> ตอบคำถามบนมือถือ ตอบถูกเติมพลัง 20% พลังเต็มคนคุมกดสกิลใหญ่ได้</li>
+      <li><b>ตอบถูกครบ 14 ข้อ</b> ทีมได้ช้างศึกออกรบ</li><li><b>ตัวละครล้ม</b> ทั้งกลุ่มช่วยกันตอบเพื่อให้เกิดใหม่เร็วขึ้น</li>
+      <li><b>ชนะ</b> เมื่อทุบฐานศัตรูแตก หรือป้อมเหลือมากกว่าเมื่อหมดเวลา</li><li>ตำแหน่งที่ไม่มีคน คอมพิวเตอร์เล่นแทน</li></ul></div></div></div></section>
+  <section class="view" id="v-lobby"><div class="vtop"><b>ศึกป้อมความรู้</b><span class="grow"></span><button id="b-back">ตั้งค่าใหม่</button></div><div class="vwrap"><div class="two">
+    <div class="card joinbox"><h3>สแกนเพื่อเข้าร่วม</h3><div id="qr"></div><div class="code" id="l-code">....</div><div class="url" id="l-url"></div></div>
+    <div class="card"><h3>ผู้เล่นที่เข้ามาแล้ว <span id="l-count">0</span> คน</h3><div class="slotgrid" id="l-slots"></div><p class="empty" style="margin-top:10px">กดที่ชื่อเพื่อนำออกจากห้อง · ตำแหน่งที่ว่างคอมพิวเตอร์เล่นแทน</p>
+      <button class="big" id="b-start" style="width:100%;margin-top:14px">เริ่มเกม</button></div></div></div></section>
+  <section class="view" id="v-end"><div class="vtop"><b>ศึกป้อมความรู้ · สรุปผล</b><span class="grow"></span><button id="b-hl">ดูไฮไลท์</button><button id="b-again">เล่นอีกรอบ</button><button id="b-setup">ตั้งค่าใหม่</button></div>
+    <div class="vwrap" style="text-align:center"><div class="teambar" id="e-team"></div><div class="podium" id="podium"></div><div id="e-award"></div>
+    <button class="big" id="b-next">เปิดอันดับ 3 ▶</button><div id="e-more" hidden style="text-align:left;margin-top:26px"></div></div></section>
+  <div id="cd" hidden>3</div><canvas id="confetti"></canvas>`);
+  document.body.appendChild(ov);
+  const show=id=>{ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id)); };
+  const toggleSeg=(id,cb)=>{ $(id).onclick=e=>{ const b=e.target.closest('button'); if(!b) return; [...$(id).children].forEach(x=>x.classList.toggle('on',x===b)); cb(+b.dataset.v); }; };
+  toggleSeg('s-dur',v=>DUR=v); toggleSeg('s-ctl',v=>CTL=v);
+  $('s-set').innerHTML=EXAM_SETS.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('');
+  const info=()=>{ $('s-info').textContent=EXAM_SETS[+$('s-set').value].questions.length+' ข้อ'; }; $('s-set').onchange=info; info();
+  const foot=$('foot'); foot.style.display='none';
+
+  async function createRoom(){
+    $('b-create').disabled=true; $('s-err').textContent='';
+    try{
+      await Net.ready(); if(!LOCAL&&!Net.uid()) throw new Error('ล็อกอินฐานข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+      if(!room){
+        let code; do code='fw'+Math.floor(1000+Math.random()*9000); while(await Net.once('cw/'+code+'/meta'));
+        R='cw/'+code; await Net.set(R+'/meta',{hostUid:Net.uid(),game:'fort',phase:'lobby',t:Date.now()}); room=code.slice(2);
+        Net.on(R+'/players',v=>{ players=v||{}; members(); }); Net.on(R+'/acts',v=>{ acts=v||{}; });
+      } else await Net.update(R+'/meta',{phase:'lobby'});
+      $('set').value=$('s-set').value; set=EXAM_SETS[+$('s-set').value]; newMatch(); label();
+      const url=(!LOCAL&&location.protocol==='file:'?'https://sirawatjan-svg.github.io/fort-war/?':location.href.split(/[?#]/)[0]+'?play&')+'room='+room+(LOCAL?'&local=1':'');
+      $('l-code').textContent=room; $('l-url').textContent=url.replace(/^https?:\/\//,''); drawQR(url); phase='lobby'; show('v-lobby');
+    }catch(e){ $('s-err').textContent=String(e.message||e); }
+    $('b-create').disabled=false;
+  }
+  function drawQR(url){ const box=$('qr'); box.textContent=''; if(LOCAL) return;
+    const mk_=()=>{ try{ new QRCode(box,{text:url,width:230,height:230}); }catch{} };
+    if(window.QRCode) return mk_(); const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload=mk_; document.head.appendChild(s); }
+  function lobbyDraw(){
+    $('l-count').textContent=Object.keys(players).length;
+    $('l-slots').innerHTML=G.map((q,i)=>'<div class="slotc '+(q.team?'r':'')+'"><h4>'+slotName(i)+'</h4>'+(q.members.map(id=>'<span class="chip" data-id="'+id+'">'+esc(nameOf(id))+(players[id]&&players[id].off?' (หลุด)':'')+'</span>').join('')||'<span class="empty">ว่าง (คอมเล่นแทน)</span>')+'</div>').join('');
+  }
+  $('l-slots').onclick=e=>{ const c=e.target.closest('.chip'); if(c&&confirm('นำ '+c.textContent+' ออกจากห้อง?')) Net.remove(R+'/players/'+c.dataset.id); };
+  function startGame(){
+    SND.unlock(); phase='play'; show(''); foot.style.display=''; resize(); gameT=0; ST={}; RES=null; results=null; wasOver=false;
+    if(R) Net.update(R+'/meta',{phase:'play'}); $('cd').hidden=false; cdT=3.2; label();
+  }
+  $('b-create').onclick=createRoom;
+  $('b-back').onclick=()=>{ phase='setup'; show('v-setup'); };
+  $('b-start').onclick=startGame;
+  function toLobby(){ playing=false; ST={}; RES=null; results=null; hl=null; hlLabel(); newMatch(); label();
+    Promise.all(['screen','snap','acts'].map(k=>Net.remove(R+'/'+k))).then(()=>Net.update(R+'/meta',{phase:'lobby'}));
+    foot.style.display='none'; phase='lobby'; lastSnap=''; show('v-lobby'); }
+  $('b-again').onclick=toLobby; $('b-setup').onclick=()=>{ toLobby(); phase='setup'; show('v-setup'); };
+  $('b-hl').onclick=()=>{ phase='play'; show(''); foot.style.display=''; resize(); };
+  const sum=document.createElement('button'); sum.id='sum'; sum.textContent='สรุปผล'; sum.hidden=true; $('hl').parentNode.insertBefore(sum,$('hl'));
+  sum.onclick=()=>{ hl=null; hlLabel(); showEnd(); };
+  $('new').onclick=()=>{ if(!gameT||confirm('เริ่มรอบใหม่? ผลรอบนี้จะหายไป')) toLobby(); };
+  document.head.appendChild(E_('style','#set{display:none!important}'));
+
+  /* ---------- สรุปผล ---------- */
+  function compute(){
+    const a=arenas[0], win=a.over?a.over.team:0;
+    const rows=Object.keys(players).map(id=>{ const s=stat(id), q=G[players[id].slot], bonus=q.team===win?40:0;
+      return {id,name:players[id].name,slot:players[id].slot,team:q.team,kind:q.kind,...s,answered:s.right+s.wrong,bonus,score:s.right*10+s.kills*30+s.skills*25+Math.round(s.dmg/30)+Math.round(s.hdmg/60)+bonus}; })
+      .sort((x,y)=>y.score-x.score); rows.forEach((r,i)=>r.rank=i+1);
+    const defs=[['หัวไว','ตอบถูกมากที่สุด',r=>r.right,v=>v+' ข้อ'],['แม่นยำ','ตอบถูกแม่นที่สุด (ตอบอย่างน้อย 5 ข้อ)',r=>r.answered>=5?r.right/r.answered:0,v=>Math.round(v*100)+'%'],
+      ['นักล่า','ล้มตัวละครศัตรูมากที่สุด',r=>r.kills,v=>v+' ครั้ง'],['ทุบป้อม','ทำป้อมศัตรูเสียหายมากที่สุด',r=>r.dmg,v=>Math.round(v)+' แต้ม'],
+      ['จอมสกิล','ปล่อยสกิลใหญ่มากที่สุด',r=>r.skills,v=>v+' ครั้ง'],['ตัวหลัก','ได้คุมตัวละครนานที่สุด',r=>r.ctl,v=>Math.round(v)+' วินาที']];
+    const used=new Set(), awards=[];
+    for(const [t,d,f,fmt] of defs){ const c=rows.filter(r=>f(r)>0).sort((x,y)=>f(y)-f(x)); const r=c.find(r=>!used.has(r.id))||c[0]; if(!r) continue; used.add(r.id); awards.push({title:t,desc:d,id:r.id,name:r.name,team:r.team,val:fmt(f(r))}); }
+    const missed=[...qstat].filter(([,s])=>s.wrong>0).sort((p,q)=>q[1].wrong-p[1].wrong).slice(0,3).map(([k,s])=>{ const q=set.questions.find(o=>o.text===k); return {text:k,wrong:s.wrong,ans:q?[q.a,q.b,q.c,q.d][q.correct]:''}; });
+    return {rows,awards,missed,win,ok:a.ok.slice(),why:a.over?a.over.why||'':''};
+  }
+  let step_=0;
+  function showEnd(){
+    results=compute(); phase='end'; show('v-end'); foot.style.display='none'; step_=0;
+    const r=results, col=r.win?'#8f2434':'#24468f';
+    $('e-team').style.background=col; $('e-team').innerHTML='ทีม'+TEAMNAME[r.win]+'ชนะ!<small>ตอบถูกรวม ทีมน้ำเงิน '+r.ok[0]+' ข้อ · ทีมแดง '+r.ok[1]+' ข้อ · ผู้เล่นทั้งหมด '+r.rows.length+' คน</small>';
+    const pods=[r.rows[1],r.rows[0],r.rows[2]], cls=['p2','p1','p3'], nn=[2,1,3];
+    $('podium').innerHTML=pods.map((p,i)=>p?'<div class="pod '+cls[i]+'" data-n="'+nn[i]+'"><div class="bl"><div class="n">'+nn[i]+'</div><div class="nm">'+esc(p.name)+'</div><div class="rl">'+slotName(p.slot)+'</div><div class="sc">'+p.score+' คะแนน</div></div></div>':'<div class="pod"></div>').join('');
+    $('e-award').innerHTML=''; $('e-more').hidden=true; $('b-next').style.display=''; $('b-next').textContent=r.rows.length?'เปิดอันดับ '+Math.min(3,r.rows.length)+' ▶':'ดูข้อที่ตอบผิดบ่อย ▶';
+    if(!r.rows.length) $('podium').innerHTML='<p class="empty" style="font-size:22px;align-self:center">รอบนี้ไม่มีผู้เล่นจริง คอมพิวเตอร์เล่นทั้งหมด</p>';
+    RES={}; r.rows.forEach(p=>{ RES[p.id]={rank:p.rank,total:r.rows.length,score:p.score,right:p.right,answered:p.answered,kills:p.kills,skills:p.skills,dmg:Math.round(p.dmg),won:p.team===r.win,aw:r.awards.filter(w=>w.id===p.id).map(w=>w.title)}; });
+    lastSnap=''; for(const id in P) P[id].last='';
+  }
+  function nextReveal(){
+    const r=results, order=[3,2,1].filter(n=>r.rows[n-1]); const total=order.length;
+    if(step_<total){ const n=order[step_]; const el=$('podium').querySelector('[data-n="'+n+'"]'); if(el) el.classList.add('show'); n===1?(SND.win(r.win),confetti()):SND.turn(); step_++;
+      $('b-next').textContent=step_<total?'เปิดอันดับ '+order[step_]+' ▶':(r.awards.length?'ประกาศรางวัลพิเศษ ▶':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด ▶'); return; }
+    const ai=step_-total;
+    if(ai<r.awards.length){ const w=r.awards[ai]; $('e-award').innerHTML='<div class="award"><div class="t">'+w.title+'</div><div><div style="font-size:28px;font-weight:bold">'+esc(w.name)+'</div><div style="color:#aab0d8">'+w.desc+' · '+w.val+'</div></div></div>'; SND.turn(); confetti(60); step_++;
+      $('b-next').textContent=ai+1<r.awards.length?'รางวัลถัดไป ▶':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด ▶'; return; }
+    $('e-award').innerHTML=''; $('b-next').style.display='none'; $('e-more').hidden=false;
+    $('e-more').innerHTML='<div class="card"><h3>ข้อที่ตอบผิดบ่อย</h3>'+(r.missed.map((m,i)=>'<div class="miss">'+(i+1)+'. '+esc(m.text)+' <small>(ผิด '+m.wrong+' ครั้ง)</small><em>เฉลย: '+esc(m.ans)+'</em></div>').join('')||'<p class="empty">ยังไม่มีข้อที่ตอบผิด</p>')+'</div>'
+      +'<div class="card" style="margin-top:16px"><h3>ตารางคะแนนทั้งหมด</h3><table class="tb"><tr><th>#</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>คะแนน</th><th>ตอบถูก</th><th>ล้มศัตรู</th><th>สกิล</th><th>ทุบป้อม</th></tr>'
+      +r.rows.map(p=>'<tr><td><b>'+p.rank+'</b></td><td><b>'+esc(p.name)+'</b></td><td>'+slotName(p.slot)+'</td><td><b>'+p.score+'</b></td><td>'+p.right+'/'+p.answered+'</td><td>'+p.kills+'</td><td>'+p.skills+'</td><td>'+Math.round(p.dmg)+'</td></tr>').join('')+'</table></div>';
+  }
+  $('b-next').onclick=nextReveal;
+  let confs=[], confRaf=0;
+  function confetti(n){ const cv2=$('confetti'); cv2.width=innerWidth; cv2.height=innerHeight; const c2=cv2.getContext('2d'), cols=['#ffd23f','#4b8bff','#ff5c6c','#7be09a','#fff'];
+    for(let i=0;i<(n||160);i++) confs.push({x:Math.random()*cv2.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:5+Math.random()*6,c:cols[i%5],a:Math.random()*6,va:(Math.random()-.5)*.3});
+    if(confRaf) return; const loop=()=>{ c2.clearRect(0,0,cv2.width,cv2.height); confs=confs.filter(p=>p.y<cv2.height+20); for(const p of confs){ p.x+=p.vx; p.y+=p.vy; p.a+=p.va; c2.save(); c2.translate(p.x,p.y); c2.rotate(p.a); c2.fillStyle=p.c; c2.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); c2.restore(); } confRaf=confs.length?requestAnimationFrame(loop):0; }; confRaf=requestAnimationFrame(loop); }
+  phase='setup'; foot.style.display='none';
+
+  window.__host={ get phase(){ return phase; }, get results(){ return results; }, stat, showEnd, get room(){ return room; }, get G(){ return G; }, get P(){ return P; }, heroOf, close:()=>R&&Net.remove(R) };
 }
 
 /* ================= มือถือนักเรียน ================= */
@@ -1893,7 +2022,7 @@ function phoneMain(){
     <div id="game" hidden><b id="who"></b> <button id="snd" style="padding:2px 10px;font-size:13px">เสียง: เปิด</button><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
       <div id="ask"><p id="pq"></p><div id="pa"></div></div>
       <div id="ctl" hidden><div id="view"><div id="turn" hidden>ถึงตาคุณแล้ว!</div></div><div id="pads"><div id="stick"><i id="knob"></i></div><button id="hit">ตี</button></div><button id="psk"></button></div>
-      <p id="pm"></p></div>`,'ph');
+      <p id="pm"></p><div id="res" hidden></div></div>`,'ph');
   document.body.appendChild(ph);
   $('view').prepend(cv); cv.onclick=null; cv.removeAttribute('style');
   addEventListener('keydown',e=>e.stopImmediatePropagation(),true);
@@ -1926,7 +2055,8 @@ function phoneMain(){
     const full=S.power>=100;
     if(S.pick>=0&&S.qn!==sndQ){ sndQ=S.qn; (S.pick===S.good?SND.correct:SND.wrong)(); }
     if(full&&!sndFull&&S.ctl) SND.ready(); sndFull=full;
-    $('pw').style.width=S.power+'%'; $('pn').textContent='พลัง '+S.power+'%'; $('cap').textContent=S.play?S.cap:S.cap.startsWith('จบ')?S.cap:'รอครูกดเริ่ม';
+    $('pw').style.width=S.power+'%'; $('pn').textContent='พลัง '+S.power+'%'; $('cap').textContent=S.play||S.phase==='lobby'||S.cap.startsWith('จบ')?S.cap:'รอครูกดเริ่ม';
+    { const r=S.res; $('res').hidden=!r; if(r) $('res').innerHTML='<h2 style="color:#ffe27a;margin-top:14px">'+(r.won?'ทีมคุณชนะ!':'จบเกมแล้ว')+'</h2><div style="font-size:54px;font-weight:bold">อันดับ '+r.rank+'</div><p>จากผู้เล่น '+r.total+' คน · <b>'+r.score+' คะแนน</b></p><p>ตอบถูก '+r.right+' จาก '+r.answered+' ข้อ<br>ล้มศัตรู '+r.kills+' ครั้ง · ใช้สกิล '+r.skills+' ครั้ง</p>'+(r.aw&&r.aw.length?'<p style="color:#ffe27a;font-size:22px">รางวัล: '+r.aw.join(' · ')+'</p>':''); }
     $('ctl').hidden=!S.ctl||!S.play; $('ask').hidden=!$('ctl').hidden||!S.q||!S.play; $('pm').textContent=S.ctl?'':S.msg;
     if($('ctl').hidden){ pad(0,0); act.h=0; }
     const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full; s.textContent=full?'กดใช้ '+sk+'!':sk+' · รอเพื่อนเติมพลัง'; s.classList.toggle('ready',full);
