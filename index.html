@@ -1866,7 +1866,7 @@ function hostMain(){
     if(phase==='play') sfxScan(a,all); fromPhones();
     sendT+=dt; if(room&&sendT>.1){ sendT=0; if(Object.keys(players).length){ if(phase==='play') snapshot(); toPhones(); } }
     lobT+=dt; if(phase==='lobby'&&lobT>.4){ lobT=0; lobbyDraw(); }
-    if(phase==='setup'||phase==='lobby') return demo(a,dt);
+    if(phase==='home'||phase==='setup'||phase==='lobby'||phase==='end') return backdrop(dt);
     if(phase!=='play') return;
     if(hl) return drawHL(dt); board(dt);
   };
@@ -1913,21 +1913,74 @@ function hostMain(){
   #confetti{position:fixed;inset:0;z-index:70;pointer-events:none}
   #foot{background:#000;border-top:1px solid #e2e2e233}#foot button,#foot select{font-family:var(--mono);font-size:12px;color:#fff;background:var(--char);border:1px solid var(--frost);border-radius:2px;font-weight:400}#foot #q small{color:var(--ash);font-family:var(--mono);font-size:10px}#foot #miss{font-family:var(--sans);font-weight:400;font-size:16px}
   body{background:#000}`));
+  { const l=E_('link','','fwkanit'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;700&display=swap'; document.head.appendChild(l); }
+  document.head.appendChild(E_('style',`
+  #v-setup,#v-lobby{background:none!important}
+  #v-setup *,#v-lobby *{font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif!important;letter-spacing:0!important}
+  .hbar{display:flex;align-items:center;gap:10px;padding:12px 24px;background:#0f1538f2;border-bottom:3px solid #c9972f}.hbar .lg{width:32px;height:32px}.hbar b{font-size:20px;font-weight:700;color:#fff;margin-right:auto}
+  .hmain{max-width:1140px;margin:0 auto;padding:26px 20px 40px;color:#fff}
+  .hhead{text-align:center;margin-bottom:22px}.badge{display:inline-block;background:#12515f;color:#7fe6ee;border:1px solid #2f8d9a;font-size:13px;padding:3px 12px}
+  .hhead h1{font-size:clamp(40px,4.6vw,60px);font-weight:700;line-height:1.3;text-shadow:0 4px 0 #070b22}.hhead p{color:#c3c9ee;font-size:18px}
+  .hcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  .hcard{background:#222c66ee;border:3px solid #0a0f2e;border-top:3px solid #5563b4;padding:20px}.hcard h3{font-size:18px;font-weight:700;margin-bottom:10px}
+  .hcard .field{margin:0 0 14px;max-width:none}.hcard .field>span{font-size:15px;color:#fff;text-transform:none;font-weight:500}.hcard .field small{color:#a7aede;font-size:13px}
+  .hcard select{width:100%!important;max-width:none!important;font-size:16px;background:#0d1236;color:#fff;border:3px solid #070b22;padding:10px}
+  .hcard .seg{gap:8px;justify-content:flex-start}.hcard .seg button{flex:0 0 auto;min-width:78px;margin:0;font-size:15px;font-weight:700;background:#343f85;color:#fff;border:0;border-bottom:5px solid #141a45;padding:9px 14px}
+  .hcard .seg button.on{background:#ffc93c;color:#3a2400;border-bottom-color:#a86f00}
+  #v-setup .go,#v-lobby .go{width:100%;font-size:20px;font-weight:700;color:#06222e;background:linear-gradient(#7eeaf8,#2fc4e4);border:3px solid #070b22;border-bottom:7px solid #12708a;padding:12px;margin-top:6px;cursor:pointer}
+  #v-setup .go:hover,#v-lobby .go:hover{filter:brightness(1.08)}#s-err{color:#ff9aa6;margin-top:8px;font-size:14px}
+  .rl{list-style:none}.rl li{display:flex;gap:12px;align-items:center;padding:6px 0;font-size:15px;line-height:1.45}.rl i{flex:0 0 38px;height:38px;background:#141a45;display:flex;align-items:center;justify-content:center;color:#ffc93c}.rl svg{width:22px;height:22px}
+  .heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.hero{background:#2b3678;border:2px solid #0a0f2e;text-align:center;padding:4px 6px 10px}.hero canvas{width:100%;max-width:130px;height:auto}
+  .hero b{display:block;font-size:15px}.hero span{display:block;font-size:12px;color:#ffd76a;line-height:1.4}.hero em{display:block;font-style:normal;font-size:12px;color:#c3c9ee;line-height:1.4}
+  .backbtn{color:#fff!important;background:#343f85!important;border:0!important;border-bottom:4px solid #141a45!important;font-size:14px!important;padding:6px 14px!important}
+  #v-lobby .code{font-size:88px;font-weight:700;color:#ffc93c;text-align:center;width:100%;line-height:1.15;margin:4px 0}#v-lobby .code:after{display:none}
+  #v-lobby #qr{display:block;width:max-content;margin:0 auto;border:4px solid #070b22}#v-lobby #qr:empty{display:none}#v-lobby .url{text-align:center;color:#a7aede;font-size:13px;max-height:3.2em;overflow:hidden}
+  #v-lobby .hcols{grid-template-columns:380px 1fr}#v-lobby .slotgrid{grid-template-columns:1fr 1fr;gap:8px}#v-lobby .slotc{background:#2a4a9e;border:2px solid #0a0f2e;border-left:6px solid #5ac8ff;padding:8px 10px;min-height:70px}#v-lobby .slotc.r{background:#7a2b46;border-left-color:#ff6a5a}
+  #v-lobby .slotc h4{color:#fff;font-size:14px;font-weight:500;margin-bottom:4px}#v-lobby .chip{font-size:14px;background:#fff;color:#141a45;border:0;padding:2px 10px;margin:0 5px 5px 0}#v-lobby .empty{color:#c3c9ee;font-size:13px}
+  @media(max-width:860px){.hcols,#v-lobby .hcols{grid-template-columns:1fr}}`));
+  document.head.appendChild(E_('style',`
+  #v-home{background:none;font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif;color:#fff}#v-home *{font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif!important;letter-spacing:0}
+  .htop{display:flex;align-items:center;gap:10px;padding:14px 26px}.htop .lg{width:34px;height:34px}.htop b{font-size:20px;font-weight:700;text-shadow:0 2px 4px #000a}.htop .beta{font-size:11px;letter-spacing:4px!important;border:1px solid #ffffff55;padding:2px 10px;color:#dfe4ff;margin-right:auto}
+  .htop button,#v-home .mb,#v-home .cl{background:#2b3678;color:#fff;border:3px solid #070b22;border-bottom:7px solid #070b22;cursor:pointer}.htop button{font-size:15px;padding:6px 16px}
+  .hc{text-align:center;padding:0 16px;margin-top:2vh}.tag{display:inline-block;font-size:15px;letter-spacing:3px!important;color:#ffd76a;border:1px solid #ffc93c88;background:#0f153899;padding:5px 20px}
+  #v-home h1{font-size:clamp(56px,min(10vw,17vh),172px);font-weight:700;line-height:1.3;margin:0;white-space:nowrap;text-shadow:0 7px 0 #070b22,0 0 40px #070b2288}#v-home h1 span{color:#ffc93c}
+  .en{font-size:clamp(16px,1.8vw,28px);font-weight:700;letter-spacing:.9em!important;margin-left:.9em;color:#e6e9ff;text-shadow:0 3px 0 #070b22}.say{font-size:clamp(16px,1.5vw,22px);margin-top:6px;text-shadow:0 2px 6px #000c}
+  .menu{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:3vh;flex-wrap:wrap}#v-home .mb{width:170px;height:118px;font-size:22px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  #v-home .mb svg{width:30px;height:30px;color:#ffc93c}#v-home .mb small{font-size:11px;letter-spacing:4px!important;color:#aab3e8;font-weight:500}#v-home .mb:hover{transform:translateY(-4px)}
+  #v-home .mb.start{width:310px;height:132px;font-size:36px;background:linear-gradient(#ffe17a,#f5b301);color:#2b1a00}#v-home .mb.start small{color:#6b4a00}
+  .modal{position:fixed;inset:0;background:#070b22cc;display:none;align-items:center;justify-content:center;z-index:5;padding:20px}.modal.on{display:flex}.modal .hcard{max-width:600px;width:100%;max-height:90vh;overflow:auto;text-align:left}#v-home .cl{margin-top:14px;width:100%;font-size:17px;padding:8px}`));
+  document.head.appendChild(E_('style',`
+  #v-end{background:none;color:#fff;font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif;text-align:center}#v-end *{font-family:Kanit,"Leelawadee UI",Tahoma,sans-serif!important;letter-spacing:0!important}
+  #v-end .teambar{max-width:900px;margin:24px auto 0;padding:14px 20px;background:#2a4a9e;border:3px solid #0a0f2e;border-top:5px solid #5ac8ff}#v-end .teambar.r{background:#7a2b46;border-top-color:#ff6a5a}
+  #v-end .teambar b{width:auto;font-size:clamp(34px,4.4vw,58px);font-weight:700;color:#ffc93c;line-height:1.3;text-shadow:0 4px 0 #070b22}#v-end .teambar b:after{display:none}#v-end .teambar small{font-size:15px;color:#fff;margin-top:2px}
+  #v-end .podium{justify-content:center;gap:14px;margin:24px 20px 18px;min-height:300px;border:0}#v-end .pod{width:250px}
+  #v-end .pod .bl{text-align:center;background:#2b3678;border:3px solid #0a0f2e;margin:0}#v-end .pod.p1 .bl{background:linear-gradient(#ffe17a,#f5b301);color:#2b1a00}#v-end .pod.p2 .bl{background:linear-gradient(#e8ecf8,#aab4d0);color:#141a45}#v-end .pod.p3 .bl{background:linear-gradient(#f0b27a,#c47a3c);color:#2b1a00}
+  #v-end .pod.p3 .bl{height:230px}#v-end .pod .n,#v-end .pod .rl,#v-end .pod .nm,#v-end .pod .sc{color:inherit}#v-end .pod .n{font-weight:700;line-height:1}#v-end .pod .nm{font-weight:700;margin-top:6px}#v-end .pod .rl{font-size:14px}#v-end .pod .sc{font-size:20px;font-weight:700;margin-top:8px}
+  #v-end .award{max-width:700px;margin:10px auto;justify-content:center;background:#222c66f2;border:3px solid #ffc93c;padding:14px 22px}#v-end .award .t{color:#ffc93c;font-weight:700}#v-end .award .cap{color:#c3c9ee;font-size:14px}
+  #v-end .go{display:inline-block;width:auto;min-width:300px;font-size:20px;font-weight:700;color:#06222e;background:linear-gradient(#7eeaf8,#2fc4e4);border:3px solid #070b22;border-bottom:7px solid #12708a;padding:10px 24px;cursor:pointer}
+  #v-end .more{max-width:1000px;margin:20px auto 0;padding:18px 24px 40px;background:#222c66f2;border:3px solid #0a0f2e;border-top:3px solid #5563b4}#v-end .more[hidden]{display:none}#v-end .more h3{color:#ffc93c;font-weight:700;margin:12px 0 8px}
+  #v-end table.tb{font-size:15px}#v-end .tb th{color:#a7aede}#v-end .miss{font-size:17px}#v-end .miss em{color:#7be09a;font-size:15px}#v-end .empty{color:#a7aede}`));
   const ov=E_('div',`
-  <section class="view on scrim" id="v-setup"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st on">01 ตั้งค่า</span><span class="st">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st">04 สรุปผล</span></div>
-    <div class="stack"><h1 class="big"><span>ศึก</span><span>ป้อม</span><span>ความรู้</span></h1>
-      <p class="sub">เกมตอบคำถามทั้งห้อง ผลัดกันบังคับ ที่เหลือตอบคำถามเติมพลัง</p>
+  <section class="view on" id="v-home"><div class="htop"><svg class="lg" viewBox="0 0 24 24" fill="#ffc93c" stroke="#7a4a00" stroke-width="1.2" stroke-linejoin="round"><path d="M4 21V8l-1-5h3v2h2V3h3l1 2 1-2h3v2h2V3h3l-1 5v13h-6v-5h-4v5z"/></svg><b>ศึกป้อมความรู้</b><span class="beta">BETA</span><button id="h-music">เพลง: เปิด</button></div><div class="hc"><span class="tag">ศึกชิงป้อม · เกมตอบคำถามทั้งห้อง</span><h1>ศึกป้อม<span>ความรู้</span></h1><div class="en">FORT WAR</div><p class="say">ตอบคำถามให้ถูก เติมพลังให้นักรบ แล้วช่วยกันทุบป้อมอีกฝั่ง</p><div class="menu"><button class="mb" data-m="m-how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c1 .9 1 1.500 1 2.500h6c0-1 0-1.600 1-2.500A6 6 0 0 0 12 3z"/></svg>วิธีเล่น<small>HOW TO</small></button><button class="mb start" id="h-start">เริ่มศึก<small>START BATTLE</small></button><button class="mb" data-m="m-hero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.500 3 8 7 10 4-2 7-5.500 7-10V6z"/></svg>นักรบ<small>HEROES</small></button></div></div><div class="modal" id="m-how"><div class="hcard"><h3>วิธีเล่น</h3><ul class="rl" id="m-rules"></ul><button class="cl">ปิด</button></div></div><div class="modal" id="m-hero"><div class="hcard"><h3>นักรบทั้ง 4</h3><div class="heroes" id="m-heroes"></div><button class="cl">ปิด</button></div></div></section>
+  <section class="view" id="v-setup"><div class="hbar"><svg class="lg" viewBox="0 0 24 24" fill="#ffc93c" stroke="#7a4a00" stroke-width="1.2" stroke-linejoin="round"><path d="M4 21V8l-1-5h3v2h2V3h3l1 2 1-2h3v2h2V3h3l-1 5v13h-6v-5h-4v5z"/></svg><b>ศึกป้อมความรู้</b><button id="b-home" class="backbtn">หน้าแรก</button></div><div class="hmain">
+    <div class="hhead"><span class="badge">FORT WAR · เกมตอบคำถามทั้งห้อง</span><h1>ศึกป้อมความรู้</h1><p>ตอบคำถามให้ถูกเพื่อเติมพลังให้ตัวละคร แล้วช่วยกันบุกทุบป้อมอีกฝั่ง</p></div>
+    <div class="hcols"><div class="hcard">
       <div class="field"><span>ชุดคำถาม</span><select id="s-set"></select><small id="s-info"></small></div>
       <div class="field"><span>เวลาแข่ง</span><div class="seg" id="s-dur"><button data-v="240">4 นาที</button><button data-v="300" class="on">5 นาที</button><button data-v="360">6 นาที</button></div></div>
       <div class="field"><span>เวลาคุมตัวละครต่อตา</span><div class="seg" id="s-ctl"><button data-v="30">30 วิ</button><button data-v="40" class="on">40 วิ</button><button data-v="60">60 วิ</button></div></div>
-      <div class="field" style="margin-top:26px"><button class="lg" id="b-create">สร้างห้อง</button></div><p id="s-err" class="cap" style="margin-top:10px"></p></div>
-    <ul class="rules"><li><b>8 ตำแหน่ง</b> <span>ทีมละ 4 ตัวละคร เลือกตำแหน่งบนมือถือ</span></li><li><b>คนที่ได้คุม</b> <span>ลากจอยเดินและกดตี ล้มหรือครบเวลา สลับคนถัดไป</span></li>
-      <li><b>คนที่ไม่ได้คุม</b> <span>ตอบคำถาม ถูกเติมพลัง 20% พลังเต็มกดสกิลใหญ่</span></li><li><b>ถูกครบ 14 ข้อ</b> <span>ทีมได้ช้างศึกออกรบ</span></li><li><b>ชนะ</b> <span>ทุบฐานแตก หรือป้อมเหลือมากกว่าเมื่อหมดเวลา</span></li></ul></section>
-  <section class="view scrim" id="v-lobby"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st">01 ตั้งค่า</span><span class="st on">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st">04 สรุปผล</span><button id="b-back">ตั้งค่าใหม่</button></div>
-    <div class="row2"><div><div class="cap">รหัสห้อง · ROOM</div><div class="code" id="l-code">....</div><div id="qr"></div><div class="url" id="l-url"></div></div>
-    <div><h2 class="ph3">ผู้เล่นที่เข้ามาแล้ว <small><span id="l-count">0</span> คน</small></h2><div class="slotgrid" id="l-slots"></div><p class="empty" style="margin:12px 0 20px">กดที่ชื่อเพื่อนำออกจากห้อง · ตำแหน่งที่ว่างคอมพิวเตอร์เล่นแทน</p><button class="lg" id="b-start">เริ่มเกม</button></div></div></section>
-  <section class="view solid" id="v-end"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st">01 ตั้งค่า</span><span class="st">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st on">04 สรุปผล</span><button id="b-hl">ดูไฮไลท์</button><button id="b-again">เล่นอีกรอบ</button><button id="b-setup">ตั้งค่าใหม่</button></div>
-    <div class="teambar" id="e-team"></div><div class="podium" id="podium"></div><div id="e-award"></div><div style="margin:0 25px 0 60px"><button class="lg" id="b-next">เปิดอันดับ 3</button></div><div class="more" id="e-more" hidden></div></section>
+      <button class="go" id="b-create">สร้างห้อง</button><p id="s-err"></p></div>
+    <div class="hcard"><h3>กติกาสั้น ๆ</h3><ul class="rl">
+      <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 5v6M14 8h6"/></svg></i>เลือก 1 ใน 8 ตำแหน่งบนมือถือ ทีมน้ำเงินกับทีมแดง ทีมละ 4 ตัวละคร</li>
+      <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a4 4 0 0 1 4 4l-1 6c-.5 2-2.5 2-4 0l-1-1H9l-1 1c-1.500 2-3.500 2-4 0l-1-6a4 4 0 0 1 4-4zM7 10v4M5 12h4"/></svg></i>คนได้คุมลากจอยเดินและกดตี ตัวละครล้มหรือครบเวลาสลับคนถัดไป</li>
+      <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></i>คนที่เหลือตอบคำถาม ถูกเติมพลัง 20% พลังเต็มกดสกิลใหญ่ได้</li>
+      <li><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9L3 4h4v3h3V4h4v3h3V4h4l-1 5v12h-6v-5h-4v5z"/></svg></i>ถูกครบ 14 ข้อได้ช้างศึก ทุบฐานแตกหรือป้อมเหลือมากกว่าเป็นฝ่ายชนะ</li></ul>
+      <div class="heroes"><div class="hero"><canvas data-hk="tank" width="150" height="160"></canvas><b>แทงค์</b><span>ยันต์ปฐพี</span><em>อึด ยืนแนวหน้า</em></div><div class="hero"><canvas data-hk="mage" width="150" height="160"></canvas><b>เมจ</b><span>มหายันต์ฟ้า</span><em>เรียกสายฟ้าเป็นวง</em></div><div class="hero"><canvas data-hk="carry" width="150" height="160"></canvas><b>แครี่</b><span>กระสุนเพลิง</span><em>ยิงไกลเป็นแนว</em></div><div class="hero"><canvas data-hk="support" width="150" height="160"></canvas><b>ซัพพอร์ต</b><span>บงกชคืนชีพ</span><em>ฟื้นเลือดเพื่อน</em></div></div></div></div></div></section>
+  <section class="view" id="v-lobby"><div class="hbar"><svg class="lg" viewBox="0 0 24 24" fill="#ffc93c" stroke="#7a4a00" stroke-width="1.2" stroke-linejoin="round"><path d="M4 21V8l-1-5h3v2h2V3h3l1 2 1-2h3v2h2V3h3l-1 5v13h-6v-5h-4v5z"/></svg><b>ศึกป้อมความรู้</b><button id="b-back" class="backbtn">ตั้งค่าใหม่</button></div><div class="hmain">
+    <div class="hhead"><span class="badge">รอผู้เล่นเข้าห้อง</span><h1>เข้ามาแล้ว <span id="l-count">0</span> คน</h1><p>สแกน QR หรือเปิดลิงก์ แล้วใส่รหัสห้อง · ตำแหน่งที่ว่างคอมพิวเตอร์เล่นแทน</p></div>
+    <div class="hcols"><div class="hcard"><div id="qr"></div><div class="code" id="l-code">....</div><div class="url" id="l-url"></div></div>
+    <div class="hcard"><h3>ผู้เล่น (กดชื่อเพื่อนำออก)</h3><div class="slotgrid" id="l-slots"></div><button class="go" id="b-start" style="margin-top:14px">เริ่มเกม</button></div></div></div></section>
+  <section class="view" id="v-end"><div class="hbar"><svg class="lg" viewBox="0 0 24 24" fill="#ffc93c" stroke="#7a4a00" stroke-width="1.2" stroke-linejoin="round"><path d="M4 21V8l-1-5h3v2h2V3h3l1 2 1-2h3v2h2V3h3l-1 5v13h-6v-5h-4v5z"/></svg><b>ศึกป้อมความรู้</b><button id="b-hl" class="backbtn">ดูไฮไลท์</button><button id="b-again" class="backbtn">เล่นอีกรอบ</button><button id="b-setup" class="backbtn">ตั้งค่าใหม่</button></div>
+    <div class="teambar" id="e-team"></div><div class="podium" id="podium"></div><div id="e-award"></div><div style="margin:0 25px 0 60px"><button class="go" id="b-next">เปิดอันดับ 3</button></div><div class="more" id="e-more" hidden></div></section>
   <div id="cd" hidden>3</div><canvas id="confetti"></canvas>`);
   document.body.appendChild(ov);
   const show=id=>{ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id)); };
@@ -1957,7 +2010,7 @@ function hostMain(){
     if(window.QRCode) return mk_(); const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload=mk_; document.head.appendChild(s); }
   function lobbyDraw(){
     $('l-count').textContent=Object.keys(players).length;
-    $('l-slots').innerHTML=G.map((q,i)=>'<div class="slotc"><h4>'+String(i+1).padStart(2,'0')+' · '+slotName(i)+'</h4>'+(q.members.map(id=>'<span class="chip" data-id="'+id+'">'+esc(nameOf(id))+(players[id]&&players[id].off?' (หลุด)':'')+'</span>').join('')||'<span class="empty">ว่าง (คอมเล่นแทน)</span>')+'</div>').join('');
+    $('l-slots').innerHTML=G.map((q,i)=>'<div class="slotc '+(q.team?'r':'')+'"><h4>'+slotName(i)+'</h4>'+(q.members.map(id=>'<span class="chip" data-id="'+id+'">'+esc(nameOf(id))+(players[id]&&players[id].off?' (หลุด)':'')+'</span>').join('')||'<span class="empty">ว่าง (คอมเล่นแทน)</span>')+'</div>').join('');
   }
   $('l-slots').onclick=e=>{ const c=e.target.closest('.chip'); if(c&&confirm('นำ '+c.textContent+' ออกจากห้อง?')) Net.remove(R+'/players/'+c.dataset.id); };
   function startGame(){
@@ -1995,7 +2048,7 @@ function hostMain(){
   function showEnd(){
     results=compute(); phase='end'; show('v-end'); foot.style.display='none'; step_=0;
     const r=results, col=r.win?'#8f2434':'#24468f';
-    $('e-team').innerHTML='<b>ทีม'+TEAMNAME[r.win]+'ชนะ</b><small>ตอบถูกรวม ทีมน้ำเงิน '+r.ok[0]+' ข้อ · ทีมแดง '+r.ok[1]+' ข้อ · ผู้เล่นทั้งหมด '+r.rows.length+' คน</small>';
+    $('e-team').className='teambar'+(r.win?' r':''); $('e-team').innerHTML='<b>ทีม'+TEAMNAME[r.win]+'ชนะ</b><small>ตอบถูกรวม ทีมน้ำเงิน '+r.ok[0]+' ข้อ · ทีมแดง '+r.ok[1]+' ข้อ · ผู้เล่นทั้งหมด '+r.rows.length+' คน</small>';
     const pods=[r.rows[1],r.rows[0],r.rows[2]], cls=['p2','p1','p3'], nn=[2,1,3];
     $('podium').innerHTML=pods.map((p,i)=>p?'<div class="pod '+cls[i]+'" data-n="'+nn[i]+'"><div class="bl"><div class="n">'+nn[i]+'</div><div class="nm">'+esc(p.name)+'</div><div class="rl">'+slotName(p.slot)+'</div><div class="sc">'+p.score+' คะแนน</div></div></div>':'<div class="pod"></div>').join('');
     $('e-award').innerHTML=''; $('e-more').hidden=true; $('b-next').style.display=''; $('b-next').textContent=r.rows.length?'เปิดอันดับ '+Math.min(3,r.rows.length):'ดูข้อที่ตอบผิดบ่อย';
@@ -2017,18 +2070,75 @@ function hostMain(){
   }
   $('b-next').onclick=nextReveal;
   let confs=[], confRaf=0;
-  function confetti(n){ const cv2=$('confetti'); cv2.width=innerWidth; cv2.height=innerHeight; const c2=cv2.getContext('2d'), cols=['#ffffff','#e2e2e2','#b8bab9','#444345','#ffffff'];
+  function confetti(n){ const cv2=$('confetti'); cv2.width=innerWidth; cv2.height=innerHeight; const c2=cv2.getContext('2d'), cols=['#ffd23f','#4b8bff','#ff5c6c','#7be09a','#fff'];
     for(let i=0;i<(n||160);i++) confs.push({x:Math.random()*cv2.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:5+Math.random()*6,c:cols[i%5],a:Math.random()*6,va:(Math.random()-.5)*.3});
     if(confRaf) return; const loop=()=>{ c2.clearRect(0,0,cv2.width,cv2.height); confs=confs.filter(p=>p.y<cv2.height+20); for(const p of confs){ p.x+=p.vx; p.y+=p.vy; p.a+=p.va; c2.save(); c2.translate(p.x,p.y); c2.rotate(p.a); c2.fillStyle=p.c; c2.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); c2.restore(); } confRaf=confs.length?requestAnimationFrame(loop):0; }; confRaf=requestAnimationFrame(loop); }
   /* ฉากหลังหน้าตั้งค่า/ล็อบบี้: คอมพิวเตอร์เล่นเองทั้ง 8 ตัว */
   let demoEnd=0;
-  function demo(a,dt){
-    if(a.over){ demoEnd+=dt; a.endT+=dt; if(demoEnd>7){ demoEnd=0; newMatch(); return; } }
-    const sv=G.map(q=>q.members), pl=playing; G.forEach(q=>q.members=[]); playing=!a.over; frameDt=dt; if(!a.over){ clock+=dt; step(dt); }
-    c=g; g.setTransform(1,0,0,1,0,0); g.fillStyle='#000'; g.fillRect(0,0,W,Ht); world(a,0,-Ht*.26,W,Ht*1.26,true);
-    playing=pl; G.forEach((q,i)=>q.members=sv[i]);
+  /* ---------- ฉากป้อมกลางป่า (พื้นหลังหน้าแรก/ตั้งค่า/ล็อบบี้) ---------- */
+  const rnd=i=>{ const v=Math.sin(i*127.1+311.7)*43758.5453; return v-Math.floor(v); };
+  function disc(x,y,r,col){ g.fillStyle=col; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  function hill(base,amp,col,seed){ g.fillStyle=col; g.beginPath(); g.moveTo(0,Ht); for(let x=0;x<=W+40;x+=40) g.lineTo(x,base-amp*(.55*Math.sin(x/W*7+seed)+.45*Math.sin(x/W*17+seed*2.3))); g.lineTo(W,Ht); g.fill(); }
+  function tree(x,y,h,t,ph,c1,c2){ const sw=Math.sin(t*.7+ph)*.028+Math.sin(t*1.7+ph*2)*.008;
+    g.save(); g.translate(x,y); g.rotate(sw); g.fillStyle='#2a1d22'; g.fillRect(-h*.04,-h*.5,h*.08,h*.55);
+    for(const [dx,dy,r,c,i] of [[-.22,-.52,.21,c1,1],[.22,-.54,.2,c1,2],[0,-.68,.27,c1,3],[-.13,-.66,.17,c2,4],[.1,-.8,.16,c2,5]]) disc(dx*h+Math.sin(t*1.3+ph+i)*h*.008,dy*h,r*h,c);
+    g.restore(); }
+  function palm(x,y,h,t,ph,dir){ const sw=Math.sin(t*.6+ph)*h*.025, tx=x+dir*h*.16+sw, ty=y-h;
+    g.strokeStyle='#3a2a2a'; g.lineWidth=h*.045; g.lineCap='round'; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+dir*h*.02,y-h*.55,tx,ty); g.stroke();
+    for(let i=0;i<7;i++){ const a=-Math.PI+i*Math.PI/6+Math.sin(t*1.1+ph+i*.7)*.06, L=h*.42, ex=tx+Math.cos(a)*L, ey=ty+Math.sin(a)*L*.6+L*.34, mx=tx+Math.cos(a)*L*.6, my=ty+Math.sin(a)*L*.75-L*.1;
+      g.fillStyle=i%2?'#1f5c42':'#2a7350'; g.beginPath(); g.moveTo(tx,ty); g.quadraticCurveTo(mx,my-h*.05,ex,ey); g.quadraticCurveTo(mx,my+h*.05,tx,ty); g.fill(); }
+    disc(tx,ty+h*.02,h*.03,'#5a3b22'); }
+  function bamboo(x,y,h,t,ph){ for(let j=0;j<4;j++){ const bx=x+(j-1.5)*h*.075, hh=h*(.75+rnd(j+ph*9)*.3), sw=Math.sin(t*.9+ph+j*.8)*hh*.035;
+      g.strokeStyle=j%2?'#2f6a3c':'#3d8048'; g.lineWidth=h*.022; g.beginPath(); g.moveTo(bx,y); g.quadraticCurveTo(bx,y-hh*.6,bx+sw,y-hh); g.stroke();
+      for(let k=2;k<6;k++){ const f=k/6, lx=bx+sw*f*f, ly=y-hh*f, d=(k+j)%2?1:-1, a=Math.sin(t*1.6+ph+k+j)*.12; g.save(); g.translate(lx,ly); g.rotate(d*(.5+a)); g.fillStyle='#4c9a55'; g.beginPath(); g.ellipse(d*h*.055,0,h*.06,h*.012,0,0,7); g.fill(); g.restore(); } } }
+  function wall(x0,x1,top,bot){ const u=Ht/900; g.fillStyle='#8a4a3c'; g.fillRect(x0,top,x1-x0,bot-top);
+    g.fillStyle='#a35a46'; for(let r=0,y=top+6*u;y<bot;y+=22*u,r++) for(let x=x0+(r%2)*24*u;x<x1-30*u;x+=50*u) g.fillRect(x,y,44*u,17*u);
+    g.fillStyle='#e9dcc0'; g.fillRect(x0,top-8*u,x1-x0,12*u); for(let x=x0+6*u;x<x1-22*u;x+=44*u){ g.fillRect(x,top-30*u,24*u,24*u); g.beginPath(); g.moveTo(x-3*u,top-30*u); g.lineTo(x+12*u,top-46*u); g.lineTo(x+27*u,top-30*u); g.fill(); } }
+  function flag(x,y,h,t,col,ph){ g.strokeStyle='#e2b95a'; g.lineWidth=Math.max(2,h*.04); g.beginPath(); g.moveTo(x,y); g.lineTo(x,y-h); g.stroke();
+    const w=h*.55, wave=i=>Math.sin(t*2.2+ph+i*.8)*i*h*.012; g.fillStyle=col; g.beginPath(); g.moveTo(x,y-h); for(let i=1;i<=6;i++) g.lineTo(x+w*i/6,y-h+wave(i)+i*h*.012); for(let i=6;i>=0;i--) g.lineTo(x+w*i/6,y-h+h*.28+wave(i)-i*h*.008); g.fill(); disc(x,y-h,h*.035,'#ffe08a'); }
+  function fort(key,x,y,s){ const img=SPR[key]; if(img) g.drawImage(img,x-144*s,y-360*s,288*s,416*s); }
+  let skyC=null;
+  function scene(t){
+    g.setTransform(1,0,0,1,0,0); c=g; g.globalAlpha=1; const u=Ht/900;
+    if(!skyC||skyC.width!==W||skyC.height!==Ht){ skyC=document.createElement('canvas'); skyC.width=W; skyC.height=Ht; const k=skyC.getContext('2d');
+    const sky=k.createLinearGradient(0,0,0,Ht*.8); sky.addColorStop(0,'#16205a'); sky.addColorStop(.5,'#36529c'); sky.addColorStop(.82,'#8b6fa8'); sky.addColorStop(1,'#f3b377'); k.fillStyle=sky; k.fillRect(0,0,W,Ht);
+    for(let i=0;i<60;i++) { k.fillStyle='rgba(255,255,255,.45)'; k.beginPath(); k.arc(rnd(i)*W,rnd(i+99)*Ht*.36,(.6+rnd(i+7)*1.4)*u,0,7); k.fill(); }
+    const mx=W*.5, my=Ht*.62, gl=k.createRadialGradient(mx,my,0,mx,my,W*.34); gl.addColorStop(0,'rgba(255,224,150,.85)'); gl.addColorStop(.35,'rgba(255,190,130,.3)'); gl.addColorStop(1,'rgba(255,190,130,0)'); k.fillStyle=gl; k.fillRect(0,0,W,Ht);
+      }
+    g.drawImage(skyC,0,0);
+    for(let i=0;i<6;i++){ const x=((rnd(i+3)*W+t*(6+i*2)*u)%(W+360*u))-180*u, y=Ht*(.12+rnd(i+11)*.3); g.fillStyle='rgba(255,226,214,.13)'; for(const [dx,r] of [[-70,26],[-30,40],[20,46],[65,30]]){ g.beginPath(); g.ellipse(x+dx*u,y,r*1.5*u,r*.55*u,0,0,7); g.fill(); } }
+    hill(Ht*.66,Ht*.06,'#4a5590',1.3); hill(Ht*.73,Ht*.045,'#33507a',4.1);
+    for(let i=0;i<34;i++) tree(i/33*W+rnd(i)*30*u,Ht*.8+rnd(i+5)*Ht*.03,Ht*(.09+rnd(i+2)*.06),t,i,'#22485a','#2b5a66');
+    hill(Ht*.86,Ht*.015,'#234a45',2.2);
+    wall(W*.19,W*.81,Ht*.835,Ht*.93);
+    fort('0base0',W*.5,Ht*.945,.66*u);
+    fort('0tower0',W*.19,Ht*.93,.8*u); fort('1tower0',W*.81,Ht*.93,.8*u);
+    flag(W*.29,Ht*.835-30*u,110*u,t,'#3f7ae0',0); flag(W*.37,Ht*.835-30*u,86*u,t,'#3f7ae0',1.7); flag(W*.63,Ht*.835-30*u,86*u,t,'#d2465a',3.1); flag(W*.71,Ht*.835-30*u,110*u,t,'#d2465a',4.4);
+    g.fillStyle='#1c3d33'; g.fillRect(0,Ht*.93,W,Ht*.07);
+    palm(W*.085,Ht*.99,Ht*.5,t,0,1); palm(W*.925,Ht*.99,Ht*.46,t,2.1,-1);
+    bamboo(W*.02,Ht*1.02,Ht*.46,t,1); bamboo(W*.985,Ht*1.02,Ht*.5,t,4);
+    for(const [fx,h,ph] of [[.0,.3,0],[.11,.2,1.4],[.155,.13,2.2],[.265,.1,3],[.335,.085,.6],[.665,.09,4.2],[.735,.11,5],[.85,.14,1.1],[.9,.21,2.7],[1,.31,3.6]]) tree(W*fx,Ht*1.015,Ht*h,t,ph,'#1d5240','#2c7452');
+    for(let i=0;i<26;i++){ const x=(rnd(i+40)*W+Math.sin(t*.5+i)*40*u), y=Ht*(.66+rnd(i+70)*.3)+Math.cos(t*.7+i*2)*18*u, a=.5+.5*Math.sin(t*2+i*3); disc(x,y,7*u,'rgba(255,230,120,'+a*.18+')'); disc(x,y,2.2*u,'rgba(255,240,170,'+a+')'); }
+    for(let i=0;i<14;i++){ const p=(t*(.025+rnd(i)*.02)+rnd(i+20))%1, x=(rnd(i+60)*W+p*240*u+Math.sin(t+i)*30*u)%W, y=p*Ht*1.05; g.save(); g.translate(x,y); g.rotate(t*.8+i); g.fillStyle=i%3?'rgba(120,190,110,.75)':'rgba(240,180,90,.75)'; g.beginPath(); g.ellipse(0,0,8*u,3.5*u,0,0,7); g.fill(); g.restore(); }
   }
-  phase='setup'; foot.style.display='none'; newMatch(); label();
+  let sceneT=0;
+  function backdrop(dt){
+    sceneT+=dt; scene(sceneT);
+    if(phase!=='home'){ g.fillStyle='rgba(12,18,52,.55)'; g.fillRect(0,0,W,Ht); }
+    heroCards(); if(phase!=='end') SND.music(true,false);
+  }
+  function heroCards(){
+    const t=performance.now()/1000;
+    document.querySelectorAll('canvas[data-hk]').forEach((cv3,n)=>{ const kind=cv3.dataset.hk, img=H2[kind]&&H2[kind].idle[Math.floor(((t+n*.6)%2.42)/2.42*12)%12]; if(!img) return;
+      const x=cv3.getContext('2d'), s=.56; x.clearRect(0,0,cv3.width,cv3.height); x.drawImage(img,75-170*s,150-262*s,img.width*s,img.height*s); });
+  }
+  $('m-rules').innerHTML=document.querySelector('#v-setup .rl').innerHTML; $('m-heroes').innerHTML=document.querySelector('#v-setup .heroes').innerHTML;
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>$(b.dataset.m).classList.add('on'));
+  document.querySelectorAll('.modal').forEach(m=>m.onclick=e=>{ if(e.target===m||e.target.classList.contains('cl')) m.classList.remove('on'); });
+  $('h-start').onclick=()=>{ SND.unlock(); SND.click(); phase='setup'; show('v-setup'); };
+  $('b-home').onclick=()=>{ phase='home'; show('v-home'); };
+  $('h-music').onclick=()=>{ SND.unlock(); SND.setOn('m',!SND.on.m); $('h-music').textContent='เพลง: '+(SND.on.m?'เปิด':'ปิด'); };
+  phase='home'; foot.style.display='none'; newMatch(); label();
 
   window.__host={ get phase(){ return phase; }, get results(){ return results; }, stat, showEnd, get room(){ return room; }, get G(){ return G; }, get P(){ return P; }, heroOf, close:()=>R&&Net.remove(R) };
 }
@@ -2037,7 +2147,8 @@ function hostMain(){
 function phoneMain(){
   Net.init();
   $('phone').remove();
-  document.head.appendChild(E_('style',`#ph{background:#000!important;font-family:Inter,'Leelawadee UI',Tahoma,sans-serif;font-weight:400}#ph h2{font-weight:400;font-size:40px;line-height:.95;margin:30px 0 18px;text-align:left}#ph input{background:#000;border:1px solid #e2e2e2;border-radius:2px;font-size:18px;text-align:left}#ph button{background:#444345;border:1px solid #e2e2e2;border-radius:2px;font-size:14px;font-weight:400;letter-spacing:-.02em}#ph .slots button.red{background:#444345}#ph .slots button.on{background:#fff;color:#000}#pbar{background:#000;border:1px solid #e2e2e2;border-radius:2px}#pbar i{background:#fff}#pbar b{color:#888;mix-blend-mode:difference;color:#fff}#ph #pa button.good{background:#fff;color:#000}#ph #pa button.bad{background:#000;color:#b8bab9;text-decoration:line-through}#view canvas{border:1px solid #e2e2e2;border-radius:2px}#turn{background:#fff;color:#000;border-radius:0}#stick{background:transparent;border:1px solid #e2e2e2}#knob{background:#fff}#ph #psk.ready{background:#fff;color:#000}#je{color:#b8bab9!important}#ph #cap{color:#b8bab9}#ph #pn{color:#fff}`));
+  { const l=E_('link','','fwkanit'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap'; document.head.appendChild(l); }
+  document.head.appendChild(E_('style',"#ph{background:linear-gradient(#16205a,#222c66 55%,#141b45)!important;font-family:Kanit,'Leelawadee UI',Tahoma,sans-serif}#ph h2{font-size:38px;font-weight:700;line-height:1.3;margin:18px 0 6px;color:#fff;text-shadow:0 4px 0 #070b22}#ph input{background:#0d1236;border:3px solid #070b22;border-radius:0;color:#fff}#ph button{background:#343f85;border:0;border-bottom:5px solid #141a45;border-radius:0;font-weight:700;color:#fff}#ph .slots button.red{background:#7a2b46;border-bottom-color:#47162a}#ph .slots button.on{background:#ffc93c;color:#2b1a00;border-bottom-color:#a86f00}#ph #jgo{background:linear-gradient(#7eeaf8,#2fc4e4);color:#06222e;border-bottom:7px solid #12708a;font-size:20px;margin-top:14px}#pbar{background:#0d1236;border:2px solid #070b22;border-radius:0}#pbar i{background:linear-gradient(#ffe17a,#f5b301)}#pbar b{text-shadow:0 1px 3px #000}#ph #cap{color:#c3c9ee}#pq{background:#222c66;border-top:3px solid #5563b4;padding:10px}#ph #pa button.good{background:#1f8a4c;border-bottom-color:#0f4a28}#ph #pa button.bad{background:#a32d40;border-bottom-color:#5a1420}#view canvas{border:3px solid #ffc93c;border-radius:0}#turn{background:#ffc93c;color:#2b1a00}#stick{background:#0d1236;border:3px solid #5563b4}#knob{background:#ffc93c}#ph #hit{background:#a32d40;border-bottom-color:#5a1420;border-radius:50%}#ph #psk.ready{background:linear-gradient(#ffe17a,#f5b301);color:#2b1a00}#res h2{color:#ffc93c!important}"));
   const store=sessionStorage, pid=store.getItem('fw-pid')||'p'+Math.random().toString(36).slice(2,9); store.setItem('fw-pid',pid);
   const ph=E_('div',`<div id="join"><h2>ศึกป้อมความรู้</h2><input id="jc" inputmode="numeric" maxlength="4" placeholder="รหัสห้อง 4 ตัว"><input id="jn" maxlength="12" placeholder="ชื่อเล่น"><p style="margin-top:10px">เลือกตำแหน่ง</p><div class="slots" id="js"></div><p id="je" style="color:#ff9a9a"></p><button id="jgo" style="width:100%">เข้าห้อง</button></div>
     <div id="game" hidden><b id="who"></b> <button id="snd" style="padding:2px 10px;font-size:13px">เสียง: เปิด</button><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
