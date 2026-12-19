@@ -1577,6 +1577,105 @@ world=(a,x,y,w,h)=>{ world1(a,x,y,w,h);
 };
 const newMatch0=newMatch; newMatch=()=>{ newMatch0(); hl=null; hlLabel(); };
 
+/* ================= เสียงสังเคราะห์ทั้งหมด (Web Audio ในโค้ด ไม่ใช้ไฟล์เสียง) ================= */
+const SND=(()=>{
+  let ac=null, an, master, mus, sfx, comp, nbuf, on={m:true,s:true}, lim={}, ms=0;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  function unlock(){
+    if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch{ return; }
+      comp=ac.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=5; master=ac.createGain(); master.gain.value=.9;
+      mus=ac.createGain(); mus.gain.value=on.m?.34:0; sfx=ac.createGain(); sfx.gain.value=on.s?.9:0;
+      mus.connect(comp); sfx.connect(comp); comp.connect(master); master.connect(ac.destination); an=ac.createAnalyser(); an.fftSize=1024; master.connect(an);
+      nbuf=ac.createBuffer(1,ac.sampleRate*1.5,ac.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+    if(ac.state==='suspended') ac.resume();
+  }
+  const ok=k=>ac&&on.s&&ac.state==='running';
+  const limit=(k,ms_)=>{ const n=performance.now(); if(lim[k]&&n-lim[k]<ms_) return false; lim[k]=n; return true; };
+  function out(dest,pan){ if(!pan||!ac.createStereoPanner) return dest; const p=ac.createStereoPanner(); p.pan.value=clamp(pan,-1,1); p.connect(dest); return p; }
+  // โทนเสียง: f ความถี่เริ่ม · sl ความถี่ปลาย
+  function tone(f,d,type='sine',v=.2,o={}){
+    const t=ac.currentTime+(o.at||0), os=ac.createOscillator(), g=ac.createGain(); os.type=type; os.frequency.setValueAtTime(f,t);
+    if(o.sl) os.frequency.exponentialRampToValueAtTime(Math.max(20,o.sl),t+d);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+(o.a||.006)); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    let last=g; if(o.lp){ const b=ac.createBiquadFilter(); b.type='lowpass'; b.frequency.value=o.lp; g.connect(b); last=b; }
+    os.connect(g); last.connect(out(o.dest||sfx,o.pan)); os.start(t); os.stop(t+d+.05);
+  }
+  function noise(d,f,v=.2,o={}){
+    const t=ac.currentTime+(o.at||0), s=ac.createBufferSource(), b=ac.createBiquadFilter(), g=ac.createGain(); s.buffer=nbuf; s.loop=true;
+    b.type=o.type||'bandpass'; b.frequency.setValueAtTime(f,t); if(o.sl) b.frequency.exponentialRampToValueAtTime(Math.max(40,o.sl),t+d); b.Q.value=o.q||1;
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+(o.a||.004)); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    s.connect(b); b.connect(g); g.connect(out(o.dest||sfx,o.pan)); s.start(t,Math.random()); s.stop(t+d+.05);
+  }
+  const V=(x,o)=>{ o=o||{}; const sc=x===undefined?1:(x<-.05||x>1.05?.3:1); return {pan:x===undefined?0:clamp((x-.5)*1.6,-1,1),vol:sc}; };
+
+  /* ---------- เอฟเฟกต์ ---------- */
+  const fx={
+    atk(kind,x,at=0){ if(!ok()||!limit('atk'+kind,90)) return; const p=V(x), v=p.vol, o={pan:p.pan,at};
+      if(kind==='tank'){ tone(140,.14,'square',.16*v,{...o,sl:60,lp:900}); noise(.1,500,.14*v,o); }
+      else if(kind==='carry'){ tone(520,.09,'sawtooth',.1*v,{...o,sl:130,lp:2400}); noise(.12,1800,.16*v,{...o,type:'highpass'}); }
+      else if(kind==='mage'){ tone(900,.18,'sine',.12*v,{...o,sl:1500}); tone(1350,.14,'triangle',.07*v,{...o,at:at+.03,sl:700}); }
+      else { tone(880,.16,'sine',.1*v,o); tone(1320,.2,'sine',.07*v,{...o,at:at+.06}); } },
+    skill(kind,x){ if(!ok()) return; const p=V(x), v=p.vol, o={pan:p.pan};
+      if(kind==='tank'){ tone(80,.7,'sine',.5*v,{...o,at:.45,sl:30}); noise(.9,260,.45*v,{...o,at:.45,type:'lowpass',sl:80}); tone(300,.3,'sawtooth',.1*v,{...o,sl:90,lp:700}); }
+      else if(kind==='mage'){ tone(300,.5,'sawtooth',.1*v,{...o,sl:1400,lp:3000}); noise(.5,800,.1*v,{...o,sl:4000}); noise(.5,3000,.4*v,{...o,at:.52,type:'highpass'}); tone(70,.5,'square',.3*v,{...o,at:.52,sl:35}); }
+      else if(kind==='carry'){ for(let i=0;i<7;i++){ noise(.1,2000,.28*v,{...o,at:.5+i*.06,type:'highpass'}); tone(260,.1,'sawtooth',.12*v,{...o,at:.5+i*.06,sl:70,lp:1500}); } tone(120,.6,'sine',.3*v,{...o,at:.5,sl:50}); }
+      else { [72,76,79,84,88].forEach((n,i)=>{ tone(hz(n),.7,'sine',.14*v,{...o,at:.3+i*.1}); tone(hz(n+12),.5,'triangle',.05*v,{...o,at:.3+i*.1}); }); } },
+    structHit(x){ if(!ok()||!limit('sh',110)) return; const p=V(x); tone(110,.12,'square',.14*p.vol,{pan:p.pan,sl:55,lp:700}); noise(.09,900,.12*p.vol,{pan:p.pan}); },
+    minionHit(x){ if(!ok()||!limit('mh',160)) return; const p=V(x); noise(.05,1500,.05*p.vol,{pan:p.pan}); tone(260,.05,'triangle',.04*p.vol,{pan:p.pan,sl:150}); },
+    structBreak(x){ if(!ok()) return; const p=V(x), o={pan:p.pan}; noise(1.4,500,.55,{...o,type:'lowpass',sl:60}); noise(.5,2500,.3,{...o,type:'highpass'}); tone(95,1.2,'sine',.5,{...o,sl:28}); [0,.18,.33].forEach(t=>noise(.25,1200,.18,{...o,at:t+.2})); },
+    die(x){ if(!ok()||!limit('die',200)) return; const p=V(x); tone(420,.55,'sawtooth',.14*p.vol,{pan:p.pan,sl:90,lp:1500}); noise(.2,700,.1*p.vol,{pan:p.pan}); },
+    respawn(x){ if(!ok()||!limit('rsp',200)) return; const p=V(x); [67,71,74,79].forEach((n,i)=>tone(hz(n),.3,'triangle',.1*p.vol,{pan:p.pan,at:i*.07})); },
+    banner(team){ if(!ok()||!limit('ban',500)) return; noise(.5,400,.22,{sl:5000,q:.8}); [team?55:60,team?58:64].forEach((n,i)=>tone(hz(n),.35,'triangle',.12,{at:.2+i*.12})); },
+    horn(){ if(!ok()) return; [0,.45].forEach((t,i)=>{ tone(i?196:147,.7,'sawtooth',.16,{at:t,lp:900,a:.08}); tone(i?294:220,.7,'square',.06,{at:t,lp:700,a:.08}); }); noise(.3,200,.1,{at:.9,type:'lowpass'}); },
+    win(team){ if(!ok()) return; const n=[60,64,67,72,76,79,84]; n.forEach((m,i)=>{ tone(hz(m),.5,'triangle',.18,{at:i*.11}); tone(hz(m)*2,.4,'sine',.05,{at:i*.11}); });
+      [0,.5,.9].forEach(t=>{ tone(90,.5,'sine',.5,{at:t,sl:45}); noise(.25,300,.2,{at:t,type:'lowpass'}); }); [72,76,79,84].forEach(m=>tone(hz(m),1.6,'sawtooth',.07,{at:.8,lp:2200,a:.05})); },
+    correct(){ if(!ok()) return; tone(hz(76),.16,'sine',.2); tone(hz(83),.34,'sine',.2,{at:.09}); tone(hz(95),.3,'triangle',.06,{at:.09}); },
+    wrong(){ if(!ok()) return; tone(160,.25,'sawtooth',.14,{sl:100,lp:800}); tone(150,.3,'square',.07,{at:.12,sl:90,lp:600}); },
+    turn(){ if(!ok()) return; [72,76,79,84].forEach((n,i)=>{ tone(hz(n),.28,'triangle',.2,{at:i*.1}); tone(hz(n+12),.2,'sine',.06,{at:i*.1}); }); },
+    ready(){ if(!ok()||!limit('rdy',800)) return; tone(hz(88),.12,'sine',.16); tone(hz(95),.28,'sine',.14,{at:.1}); },
+    press(){ if(!ok()) return; noise(.35,500,.22,{sl:5000}); tone(hz(60),.4,'sawtooth',.1,{sl:hz(84),lp:2600}); },
+    click(){ if(!ok()) return; tone(900,.04,'square',.06); },
+  };
+
+  /* ---------- เพลงประกอบ (สร้างเอง: สเกลห้าเสียง ดนตรีแนวระนาดเอก+กลอง) ---------- */
+  const PEN=[0,2,4,7,9];                       // ซอล เร มี ... ในสเกลห้าเสียง
+  const scale=(deg,root)=>root+PEN[((deg%5)+5)%5]+12*Math.floor(deg/5);
+  const PH=[[0,2,4,2, 5,4,2,1],[0,1,2,4, 3,2,1,-1],[2,4,5,7, 6,5,4,2],[5,4,2,4, 2,1,0,-1]];   // 4 ห้อง ห้องละ 8 จังหวะย่อย
+  const BASS=[0,0,-3,-2];                      // โน้ตเบสรากต่อห้อง (ระดับสเกล)
+  let mTimer=0, step=0, nextT=0, playing=false, tense=false, fade=0;
+  function ranat(n,t,v,len=.5){ if(!ac) return; const f=hz(n);
+    const o=ac.createOscillator(), o2=ac.createOscillator(), g=ac.createGain(), b=ac.createBiquadFilter(); o.type='triangle'; o2.type='sine'; o.frequency.value=f; o2.frequency.value=f*3.01;
+    b.type='lowpass'; b.frequency.value=4200; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.004); g.gain.exponentialRampToValueAtTime(.0001,t+len);
+    o.connect(g); const g2=ac.createGain(); g2.gain.value=.25; o2.connect(g2); g2.connect(g); g.connect(b); b.connect(mus); o.start(t); o2.start(t); o.stop(t+len+.05); o2.stop(t+len+.05); }
+  function drum(t,kind,v){ if(!ac) return;
+    if(kind==='k'){ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.setValueAtTime(130,t); o.frequency.exponentialRampToValueAtTime(42,t+.16); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+.22); o.connect(g); g.connect(mus); o.start(t); o.stop(t+.25); }
+    else { const s=ac.createBufferSource(), b=ac.createBiquadFilter(), g=ac.createGain(); s.buffer=nbuf; b.type=kind==='h'?'highpass':'bandpass'; b.frequency.value=kind==='h'?7000:kind==='s'?1900:600; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+(kind==='h'?.04:kind==='s'?.13:.2)); s.connect(b); b.connect(g); g.connect(mus); s.start(t,Math.random()); s.stop(t+.25); } }
+  function bar(i,t0,bt){                       // เล่น 1 ห้อง = 8 จังหวะย่อย
+    const root=tense?57:62, bi=i%4, ph=PH[bi];
+    for(let k=0;k<8;k++){ const t=t0+k*bt/2, deg=ph[k]; if(deg<0&&k%2) continue;
+      if(deg>=0&&(k%2===0||tense||bi%2)) ranat(scale(deg+5,root),t,(k%4===0?.16:.1)*(tense?1.15:1),.55);
+      if(k%2===0&&deg>=0&&bi===3) ranat(scale(deg+10,root),t+bt/4,.05,.35); }
+    // เบส
+    const bn=scale(BASS[bi],root-24); [0,4].forEach(k=>{ const t=t0+k*bt/2, o=ac.createOscillator(), g=ac.createGain(), b=ac.createBiquadFilter(); o.type='triangle'; o.frequency.value=hz(bn); b.type='lowpass'; b.frequency.value=500;
+      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.3,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+bt*1.9); o.connect(b); b.connect(g); g.connect(mus); o.start(t); o.stop(t+bt*2); });
+    // กลอง
+    drum(t0,'k',.5); drum(t0+bt*2,'k',.42); if(tense){ drum(t0+bt*1.5,'k',.3); drum(t0+bt*3.5,'k',.3); }
+    drum(t0+bt,'s',.14); drum(t0+bt*3,'s',.18); if(tense) for(let k=0;k<8;k++) drum(t0+k*bt/2,'h',.05); else for(let k=0;k<4;k++) drum(t0+bt*(k+.5),'h',.05);
+    if(bi===3) for(let k=0;k<4;k++) drum(t0+bt*3+k*bt/4,'t',.1+k*.02);
+  }
+  function sched(){ if(!ac||!playing) return; const bt=60/(tense?124:100);
+    while(nextT<ac.currentTime+.4){ if(nextT<ac.currentTime) nextT=ac.currentTime+.05; bar(step++,nextT,bt); nextT+=bt*4; } }
+  function music(play,tens){
+    if(!ac) return; tense=!!tens;
+    if(play&&!playing){ playing=true; step=0; nextT=ac.currentTime+.1; mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(on.m?.34:0,ac.currentTime,.3); clearInterval(mTimer); mTimer=setInterval(sched,120); sched(); }
+    else if(!play&&playing){ playing=false; clearInterval(mTimer); }
+  }
+  function fadeOut(){ if(ac) mus.gain.setTargetAtTime(0,ac.currentTime,.4); }
+  function setOn(k,v){ on[k]=v; if(!ac) return; if(k==='m') mus.gain.setTargetAtTime(v?.34:0,ac.currentTime,.1); else sfx.gain.setTargetAtTime(v?.9:0,ac.currentTime,.05); }
+  return { unlock, music, fadeOut, setOn, on, ...fx, state:()=>ac&&ac.state, level:()=>{ if(!an) return -1; const d=new Float32Array(1024); an.getFloatTimeDomainData(d); let r=0; for(const x of d) r+=x*x; return Math.sqrt(r/1024); } };
+})();
+
 /* ================= ออนไลน์: จอใหญ่ (ครู) + มือถือนักเรียน · สลับกันคุม ================= */
 const PHONE=true, LOCAL=Net.isLocal;
 const ROLE={tank:'แทงค์',mage:'เมจ',carry:'แครี่',support:'ซัพพอร์ต'}, SKN={tank:'ยันต์ปฐพี',mage:'มหายันต์ฟ้า',carry:'กระสุนเพลิงยันต์',support:'บงกชคืนชีพ'};
@@ -1612,7 +1711,7 @@ function hostMain(){
   const live=q=>q.members.filter(id=>players[id]&&!players[id].off);
   const ctrlId=q=>{ const L=q.members; for(let i=0;i<L.length;i++){ const id=L[(q.ctrl+i)%L.length]; if(players[id]&&!players[id].off){ q.ctrl=(q.ctrl+i)%L.length; return id; } } return null; };
   const nameOf=id=>players[id]?players[id].name:'?';
-  function say(msg,team,big){ if(!big){ feed.unshift({msg,team,t:7}); feed.length=Math.min(feed.length,2); } else { banners.push({msg,team,t:2.6}); if(banners.length>3) banners.splice(1,1); } }
+  function say(msg,team,big){ if(big){ SND.banner(team); if(/ช้างศึก/.test(msg)) setTimeout(()=>SND.horn(),500); } if(!big){ feed.unshift({msg,team,t:7}); feed.length=Math.min(feed.length,2); } else { banners.push({msg,team,t:2.6}); if(banners.length>3) banners.splice(1,1); } }
   function members(){
     G.forEach((q,s)=>{ const now=Object.keys(players).filter(id=>players[id].slot===s);
       const cur=q.members[q.ctrl]; q.members=q.members.filter(id=>now.includes(id)).concat(now.filter(id=>!q.members.includes(id)));
@@ -1737,19 +1836,39 @@ function hostMain(){
       g.fillStyle=b.team?'#b23342f2':'#2f55a8f2'; g.fillRect(0,y,W,h); g.fillStyle='#f5d58a'; g.fillRect(0,y,W,5); g.fillRect(0,y+h-5,W,5); text(b.msg,W/2,y+h*.68,Math.min(h*.58,W*.034),'#ffe27a'); g.restore(); g.globalAlpha=1; if(b.t<=0) banners.shift(); }
     if(!playing&&!a.over) text(gameT?'พักเกม':'รอนักเรียนเข้าห้อง แล้วกด "เริ่มการแข่งขัน"',W/2,wy+wh*.3,Ht*.06,'#ffe27a');
   }
+  /* ---------- เสียงตามเหตุการณ์ ---------- */
+  const st=new WeakMap(); let wasOver=false, tenseNow=false, tenseT=0;
+  function sfxScan(a,over){
+    const px=u=>SX(u.x)/W;
+    for(const u of a.units){
+      let s=st.get(u); if(!s){ s={cast:u.cast,hp:u.hp,big:u.big}; st.set(u,s); if(u.big) { /* ช้างออกมา มีเสียงแตรจากประกาศแล้ว */ } continue; }
+      if(u.type==='hero'){
+        if(u.cast&&u.cast!==s.cast){ if(u.cast.skill) SND.skill(u.kind,px(u)); else SND.atk(u.kind,px(u),u.cast.dur*.5); }
+        if(s.hp>0&&u.hp<=0) SND.die(px(u)); if(s.hp<=0&&u.hp>0) SND.respawn(px(u));
+      } else if(u.type==='tower'||u.type==='base'){
+        if(s.hp>0&&u.hp<=0) SND.structBreak(px(u)); else if(u.hp<s.hp) SND.structHit(px(u));
+      } else if(u.hp<s.hp) SND.minionHit(px(u));
+      s.cast=u.cast; s.hp=u.hp;
+    }
+    if(over&&!wasOver){ wasOver=true; SND.fadeOut(); setTimeout(()=>SND.win(a.over.team),900); } if(!over) wasOver=false;
+    tenseT-=1/60; if(tenseT<=0){ tenseT=2; const left=360-gameT, low=[0,1].some(t=>{ const bs=a.units.filter(o=>o.team===t&&isStruct(o)); return bs.length&&bs.reduce((x,o)=>x+o.hp,0)<bs.reduce((x,o)=>x+o.max,0)*.4; }); tenseNow=left<70||low; }
+    SND.music(playing&&!over,tenseNow);
+  }
   let lastT=performance.now(), shown=true;
   draw=()=>{
     const n=performance.now(), dt=Math.min(.05,(n-lastT)/1000); lastT=n; nowT+=dt; const a=arenas[0], all=!!a.over;
     if(all&&!playing) clock+=dt; if(all){ a.overAt??=nowT; if(!hl) a.endT+=dt; }
     $('hl').hidden=!all;
     const lobby=!gameT; if(lobby!==shown){ shown=lobby; aside.hidden=!lobby; aside.style.display=lobby?'':'none'; resize(); }
-    fromPhones();
+    sfxScan(a,all); fromPhones();
     sendT+=dt; if(room&&sendT>.1){ sendT=0; if(Object.keys(players).length){ snapshot(); toPhones(); } }
     lobT+=dt; if(lobby&&lobT>.5){ lobT=0; $('count').textContent='เข้าแล้ว '+Object.keys(players).length+' คน · กลุ่มที่ว่างคอมเล่นแทน';
       $('lob').innerHTML=G.map((q,i)=>'<div class="'+(q.team?'r':'')+'"><b>'+q.no+' '+ROLE[q.kind]+'</b>'+(q.members.map(id=>esc(nameOf(id))).join(', ')||'ว่าง')+'</div>').join(''); }
     if(hl) return drawHL(dt); board(dt);
   };
   cv.onclick=null; $('spd').hidden=true;
+  const unl=()=>SND.unlock(); addEventListener('pointerdown',unl); addEventListener('keydown',unl);
+  for(const [k,t] of [['m','เพลง'],['s','เสียงเอฟเฟกต์']]){ const b=document.createElement('button'); b.textContent=t+': เปิด'; b.onclick=()=>{ SND.unlock(); SND.setOn(k,!SND.on[k]); b.textContent=t+': '+(SND.on[k]?'เปิด':'ปิด'); }; $('new').parentNode.insertBefore(b,$('new')); }
   addEventListener('keydown',e=>{ if(e.key>='0'&&e.key<='4') e.stopImmediatePropagation(); },true);
 
   (async()=>{
@@ -1771,7 +1890,7 @@ function phoneMain(){
   $('phone').remove();
   const store=sessionStorage, pid=store.getItem('fw-pid')||'p'+Math.random().toString(36).slice(2,9); store.setItem('fw-pid',pid);
   const ph=E_('div',`<div id="join"><h2>ศึกป้อมความรู้</h2><input id="jc" inputmode="numeric" maxlength="4" placeholder="รหัสห้อง 4 ตัว"><input id="jn" maxlength="12" placeholder="ชื่อเล่น"><p style="margin-top:10px">เลือกตำแหน่ง</p><div class="slots" id="js"></div><p id="je" style="color:#ff9a9a"></p><button id="jgo" style="width:100%">เข้าห้อง</button></div>
-    <div id="game" hidden><b id="who"></b><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
+    <div id="game" hidden><b id="who"></b> <button id="snd" style="padding:2px 10px;font-size:13px">เสียง: เปิด</button><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
       <div id="ask"><p id="pq"></p><div id="pa"></div></div>
       <div id="ctl" hidden><div id="view"><div id="turn" hidden>ถึงตาคุณแล้ว!</div></div><div id="pads"><div id="stick"><i id="knob"></i></div><button id="hit">ตี</button></div><button id="psk"></button></div>
       <p id="pm"></p></div>`,'ph');
@@ -1800,8 +1919,13 @@ function phoneMain(){
   try{ const j=JSON.parse(store.getItem('fw-join')||'null'); if(j&&(!q.get('room')||q.get('room')===j[0])) join(...j); }catch{}
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&R){ Net.set(R+'/players/'+pid,me); Net.onDisconnectSet(R+'/players/'+pid+'/off',true); } });
 
+  addEventListener('pointerdown',()=>SND.unlock());
+  $('snd').onclick=()=>{ SND.unlock(); SND.setOn('s',!SND.on.s); $('snd').textContent='เสียง: '+(SND.on.s?'เปิด':'ปิด'); };
+  let sndQ=-1, sndFull=false;
   function paint(){
     const full=S.power>=100;
+    if(S.pick>=0&&S.qn!==sndQ){ sndQ=S.qn; (S.pick===S.good?SND.correct:SND.wrong)(); }
+    if(full&&!sndFull&&S.ctl) SND.ready(); sndFull=full;
     $('pw').style.width=S.power+'%'; $('pn').textContent='พลัง '+S.power+'%'; $('cap').textContent=S.play?S.cap:S.cap.startsWith('จบ')?S.cap:'รอครูกดเริ่ม';
     $('ctl').hidden=!S.ctl||!S.play; $('ask').hidden=!$('ctl').hidden||!S.q||!S.play; $('pm').textContent=S.ctl?'':S.msg;
     if($('ctl').hidden){ pad(0,0); act.h=0; }
@@ -1810,7 +1934,7 @@ function phoneMain(){
       (S.o||[]).forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{ if(S.pick>=0) return; act.n=S.qn; act.i=i; b.classList.add('on'); }; box.appendChild(b); }); }
     else if(S.q) $('pq').textContent=S.q;
     [...$('pa').children].forEach((b,i)=>{ b.classList.toggle('good',i===S.good); b.classList.toggle('bad',i===S.pick&&S.pick!==S.good); });
-    if(S.ctl&&S.play){ const key=S.turn+':ctl'; if(seenTurn!==key){ seenTurn=key; turnT=2; if(navigator.vibrate) navigator.vibrate([200,100,200]); } }
+    if(S.ctl&&S.play){ const key=S.turn+':ctl'; if(seenTurn!==key){ seenTurn=key; turnT=2; SND.turn(); if(navigator.vibrate) navigator.vibrate([200,100,200]); } }
   }
   function apply(d){
     const seen=new Set(), list=[];
@@ -1846,7 +1970,7 @@ function phoneMain(){
   const st=$('stick'), set_=e=>{ const r=st.getBoundingClientRect(); let x=(e.clientX-r.left)/r.width*2-1, y=(e.clientY-r.top)/r.height*2-1; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} pad(x,y); };
   st.onpointerdown=e=>{ sid=e.pointerId; st.setPointerCapture(sid); set_(e); }; st.onpointermove=e=>{ if(e.pointerId===sid) set_(e); }; st.onpointerup=st.onpointercancel=()=>{ sid=null; pad(0,0); };
   const hb=$('hit'); hb.onpointerdown=e=>{ hb.setPointerCapture(e.pointerId); act.h=1; }; hb.onpointerup=hb.onpointercancel=()=>act.h=0;
-  $('psk').onclick=()=>{ act.sk++; };
+  $('psk').onclick=()=>{ act.sk++; SND.press(); };
   window.__phone={ get S(){ return S; }, get my(){ return myU; }, act };
 }
 
