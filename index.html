@@ -18,7 +18,7 @@ select{max-width:210px}[hidden]{display:none!important}#main{flex:1;min-height:0
 #psk{width:100%;margin-top:4px;font-size:16px}#psk:disabled{opacity:.45;cursor:default}#psk.ready{background:#ffd23f;color:#111a45;animation:pop .6s infinite alternate}@keyframes pop{to{transform:scale(1.04)}}
 #az,#four{display:none}
 button.on{background:#d9a441;color:#111a45}
-</style></head><body>
+</style></head><body><style>#main,#foot{visibility:hidden}#fwload{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:#141b45;color:#fff;font-family:sans-serif}#fwload b{font-size:26px}#fwload span{font-size:16px;color:#aab0d8}#fwload button{font:inherit;font-size:18px;padding:10px 24px;border-radius:12px;border:2px solid #d9a441;background:#19225a;color:#fff}</style><div id="fwload"><b>กำลังโหลดเกม…</b><span id="fwmsg">รอสักครู่ ห้ามปิดหน้านี้</span><button onclick="location.reload()">โหลดใหม่</button></div><script>(function(){function fail(){var t=document.getElementById("fwmsg");if(t)t.textContent="โหลดไม่สำเร็จ กดโหลดใหม่ หรือเปิดลิงก์ด้วย Chrome หรือ Safari"}addEventListener("error",fail);addEventListener("load",function(){setTimeout(fail,3000)})})()</script>
 <div id="main"><div id="stage"><canvas id="c"></canvas></div><aside id="phone"><div class="scr"><h3>มือถือนักเรียน (จำลอง)</h3><p class="who">คุณ · กลุ่ม 1 · แทงค์น้ำเงิน</p><div class="bar"><i id="pw"></i><b id="pn"></b></div><p id="pq"></p><div id="pa"></div><p id="pm"></p><p class="lb">โหวตคำสั่ง <span id="po"></span></p><div class="vt"><button id="v_push"></button><button id="v_back"></button><button id="v_help"></button></div><p class="lb" id="cap"></p><button id="psk"></button></div></aside></div>
 <div id="foot"><div id="q"><small>ข้อที่ตอบผิดบ่อยที่สุด</small><div id="miss">ยังไม่มีข้อมูล</div></div>
 <select id="set"></select><button id="go"></button><button id="spd">เร่ง 3 เท่า</button><button id="az">ให้คอมตัดภาพเอง</button><button id="four">ดูรวม 4 จอ</button><button id="end">จบเกม</button><button id="new">เริ่มใหม่</button><button id="hl" class="on" hidden>ดูไฮไลท์</button><button id="rp" hidden>ดูซ้ำ</button><button id="hx" hidden>ออกจากไฮไลท์</button></div>
@@ -1723,7 +1723,7 @@ document.head.appendChild(E_('style',`
 #ph #hit{width:110px;height:110px;border-radius:50%;font-size:30px;touch-action:none}#ph #psk{width:100%;margin-top:8px}#ph #psk:disabled{opacity:.45}#ph #psk.ready{background:#ffd23f;color:#111a45}
 #pm{color:#ffe27a;font-weight:bold;min-height:22px;margin:8px 0}#cap{color:#aab0d8;font-size:15px}`));
 
-if(PHONE) phoneMain(); else hostMain();
+if(PHONE) phoneMain(); else hostMain(); document.getElementById("fwload").remove();
 
 /* ================= จอครู ================= */
 function hostMain(){
@@ -2199,7 +2199,7 @@ function phoneMain(){
     R='cw/fw'+code; me={name,slot:sl}; slot=sl; store.setItem('fw-join',JSON.stringify([code,name,sl])); localStorage.setItem('fw-name',name);
     const old=await Net.once(R+'/acts/'+pid); if(old) act.sk=old.sk||0;
     await Net.set(R+'/players/'+pid,me); Net.onDisconnectSet(R+'/players/'+pid+'/off',true);
-    $('join').hidden=true; $('game').hidden=false; $('who').textContent=name+' · '+slotName(sl);
+    $('join').hidden=true; $('game').hidden=false; $('ask').hidden=true; $('cap').textContent='เข้าห้องแล้ว รอครูกดเริ่ม'; $('who').textContent=name+' · '+slotName(sl);
     Net.on(R+'/screen/'+pid,v=>{ if(v){ S=v; paint(); } });
     Net.on(R+'/snap',v=>{ if(v) apply(JSON.parse(v)); });
     try{ await navigator.wakeLock.request('screen'); }catch{}
