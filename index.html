@@ -1863,9 +1863,10 @@ function hostMain(){
     if(all&&!playing) clock+=dt; if(all){ a.overAt??=nowT; if(!hl&&phase==='play') a.endT+=dt; }
     $('hl').hidden=!all||phase!=='play'; if($('sum')) $('sum').hidden=$('hl').hidden;
     if(cdT>0){ const was=Math.ceil(cdT); cdT-=dt; if(cdT>0){ $('cd').textContent=Math.ceil(cdT); if(Math.ceil(cdT)!==was) SND.click(); } else { $('cd').textContent='ลุย!'; playing=true; label(); setTimeout(()=>{ $('cd').hidden=true; },700); } }
-    sfxScan(a,all); fromPhones();
+    if(phase==='play') sfxScan(a,all); fromPhones();
     sendT+=dt; if(room&&sendT>.1){ sendT=0; if(Object.keys(players).length){ if(phase==='play') snapshot(); toPhones(); } }
     lobT+=dt; if(phase==='lobby'&&lobT>.4){ lobT=0; lobbyDraw(); }
+    if(phase==='setup'||phase==='lobby') return demo(a,dt);
     if(phase!=='play') return;
     if(hl) return drawHL(dt); board(dt);
   };
@@ -1875,47 +1876,58 @@ function hostMain(){
   addEventListener('keydown',e=>{ if(e.key>='0'&&e.key<='4') e.stopImmediatePropagation(); },true);
 
   /* ================= 4 หน้า: ตั้งค่า → ล็อบบี้ → เล่น → สรุปผล ================= */
+  document.head.appendChild(E_('link','','fwfont')); { const l=$('fwfont'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Inter:wght@400&family=JetBrains+Mono:wght@400&display=swap'; }
   document.head.appendChild(E_('style',`
-  .view{position:fixed;inset:0;z-index:40;display:none;overflow:auto;background:radial-gradient(circle at 50% 0,#1a2563,#0c1130 60%);padding:0 0 40px}.view.on{display:block}
-  .vtop{display:flex;align-items:center;gap:12px;padding:12px 22px;background:#111a45;border-bottom:3px solid #d9a441}.vtop b{font-size:26px;color:#f5d58a}.grow{flex:1}
-  .vwrap{max-width:1180px;margin:0 auto;padding:22px}.vhero h1{font-size:46px;color:#ffe27a;margin:0}.vhero p{color:#aab0d8;font-size:20px;margin:6px 0 18px}
-  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card{background:#111a45;border:2px solid #d9a44188;border-radius:16px;padding:20px}.card h3{color:#f5d58a;font-size:22px;margin-bottom:10px}
-  .field{margin-bottom:16px}.field>span{display:block;color:#aab0d8;margin-bottom:6px;font-size:17px}.field select{width:100%;max-width:none}.field small{color:#8f98c8;display:block;margin-top:4px}
-  .seg{display:flex;gap:8px}.seg button{flex:1}.seg button.on{background:#d9a441;color:#111a45}
-  .big{font-size:22px;padding:14px 26px}.rule{list-style:none}.rule li{padding:8px 0;border-bottom:1px solid #ffffff14;font-size:18px;line-height:1.4}.rule b{color:#ffe27a}
-  .joinbox{text-align:center}#qr:empty{display:none}#qr{display:inline-block;background:#fff;padding:10px;border-radius:12px;min-height:40px}.code{font-size:84px;font-weight:bold;color:#ffd23f;letter-spacing:8px;line-height:1.1;margin:8px 0}.url{word-break:break-all;font-size:15px;color:#9cc6ff}
-  .slotgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.slotc{background:#19225a;border-radius:12px;padding:10px 12px;min-height:76px}.slotc.r{background:#4a1a2a}.slotc h4{font-size:17px;color:#f5d58a;margin-bottom:4px}
-  .chip{display:inline-block;background:#ffffff1c;border-radius:999px;padding:4px 12px;margin:3px;font-size:17px;cursor:pointer}.chip:hover{background:#ff6b6b66}.empty{color:#8f98c8;font-size:16px}
-  #cd{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0c1130cc;font-size:200px;font-weight:bold;color:#ffe27a}
-  .teambar{border-radius:16px;padding:16px;font-size:34px;font-weight:bold;color:#ffe27a;text-align:center}.teambar small{display:block;color:#fff;font-size:20px;font-weight:normal;margin-top:4px}
-  .podium{display:flex;justify-content:center;align-items:flex-end;gap:16px;margin:26px 0;min-height:310px}.pod{width:250px;text-align:center;opacity:0;transform:translateY(40px);transition:all .6s}.pod.show{opacity:1;transform:none}
-  .pod .bl{border-radius:14px 14px 0 0;padding:16px 8px;box-sizing:border-box;background:linear-gradient(#2a3a8c,#19225a);border:2px solid #d9a441}.pod.p1 .bl{height:290px;background:linear-gradient(#e0a100,#8a5a00)}.pod.p2 .bl{height:240px}.pod.p3 .bl{height:200px}
-  .pod .n{font-size:54px;font-weight:bold;color:#ffe27a}.pod .nm{font-size:26px;font-weight:bold;word-break:break-word}.pod .rl{font-size:16px;color:#cfd6ff}.pod .sc{font-size:30px;color:#fff;margin-top:6px}
-  .award{display:flex;gap:18px;align-items:center;justify-content:center;background:#19225a;border:2px solid #ffd23f;border-radius:16px;padding:16px 26px;margin:12px auto;max-width:720px;text-align:left}.award .t{font-size:34px;font-weight:bold;color:#ffe27a}
-  table.tb{width:100%;border-collapse:collapse;font-size:18px}.tb th{color:#f5d58a;text-align:left;border-bottom:2px solid #d9a441;padding:6px}.tb td{padding:6px;border-bottom:1px solid #ffffff14}
-  .miss{background:#19225a;border-radius:12px;padding:12px 16px;margin:10px 0;text-align:left}.miss em{color:#8ff0a4;font-style:normal;display:block;margin-top:4px}
-  #confetti{position:fixed;inset:0;z-index:70;pointer-events:none}`));
+  :root{--void:#000;--bone:#fff;--char:#444345;--frost:#e2e2e2;--ash:#b8bab9;--sans:Inter,"Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif;--mono:"JetBrains Mono",ui-monospace,"Leelawadee UI",Menlo,monospace}
+  .view{position:fixed;inset:0;z-index:40;display:none;overflow:auto;color:var(--bone);font-family:var(--sans);font-weight:400}.view.on{display:block}
+  .view.scrim{background:linear-gradient(90deg,#000 0%,#000000e6 32%,#00000066 62%,#00000022 100%)}.view.solid{background:#000}#v-setup.scrim{background:linear-gradient(90deg,#000 0%,#000000e6 32%,#00000055 62%,#00000033 100%),linear-gradient(0deg,#000000c0 0%,transparent 38%)}#v-lobby.scrim{background:linear-gradient(90deg,#000 0%,#000000e0 45%,#000000b8 100%)}
+  .view *{box-shadow:none;border-radius:0}.mono,.view button,.view select,.view .nav a,.view small,.view label{font-family:var(--mono);letter-spacing:-.02em}
+  .nav{display:flex;align-items:center;gap:0;padding:12px 25px;border-bottom:1px solid #e2e2e226;position:sticky;top:0;z-index:2;background:#000000a0}
+  .logo{font-family:var(--sans);font-size:20px;margin-right:auto;display:flex;align-items:center;gap:10px}.logo i{display:inline-block;width:12px;height:12px;border:1px solid var(--bone);transform:rotate(45deg);position:relative}.logo i:after{content:"";position:absolute;inset:3px;background:var(--bone)}
+  .nav .st{font-family:var(--mono);font-size:12px;padding:0 25px;opacity:.4;border-bottom:1px solid transparent;line-height:1}.nav .st.on{opacity:1;border-bottom-color:var(--frost)}
+  .nav button,.view button.ghost{margin-left:12px}
+  .view button{font-size:12px;color:var(--bone);background:var(--char);border:1px solid var(--frost);border-radius:2px!important;padding:10px 20px;cursor:pointer;line-height:1}
+  .view button:hover{background:#5a585b}.view button:disabled{opacity:.4;cursor:default}.view button.lg{padding:14px 24px;font-size:13px}
+  .view select{width:100%;font-size:12px;color:var(--bone);background:#000000b0;border:1px solid #e2e2e280;border-radius:2px!important;padding:10px 12px}
+  .stack{padding:0 25px 0 60px;max-width:760px;margin-top:6vh}.big{font-family:var(--sans);font-weight:400;font-size:clamp(54px,9.4vw,104px);line-height:.92;margin:0}
+  .big span{display:block;position:relative;padding-bottom:6px;width:max-content;max-width:100%}.big span:after{content:"";position:absolute;left:0;bottom:0;height:1px;width:46%;background:var(--frost)}
+  .sub{font-family:var(--sans);font-size:26px;line-height:1.15;margin:22px 0 4px}.cap{font-family:var(--mono);font-size:12px;color:var(--ash);line-height:1.3}
+  .field{margin:18px 0 0;max-width:520px}.field>span{display:block;font-family:var(--mono);font-size:10px;color:var(--ash);margin-bottom:6px;text-transform:uppercase}.field small{display:block;color:var(--ash);font-size:10px;margin-top:6px}
+  .seg{display:flex;gap:0}.seg button{flex:1;background:#000000b0;color:var(--ash);border-color:#e2e2e266;margin:0 -1px 0 0}.seg button.on{background:var(--char);color:var(--bone);border-color:var(--bone);position:relative;z-index:1}
+  .rules{position:absolute;right:25px;bottom:30px;width:min(430px,38vw);font-family:var(--mono);font-size:12px;line-height:1.3;list-style:none}.rules li{padding:9px 0;border-top:1px solid #e2e2e233}.rules b{font-weight:400;color:var(--bone)}.rules li span{color:var(--ash)}
+  .row2{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:50px;padding:6vh 25px 40px 60px;align-items:start}
+  .code{font-family:var(--sans);font-size:clamp(64px,9vw,120px);line-height:.9;margin:10px 0 6px;position:relative;width:max-content;padding-bottom:6px}.code:after{content:"";position:absolute;left:0;bottom:0;height:1px;width:46%;background:var(--frost)}
+  #qr{display:inline-block;background:#fff;padding:8px;margin-top:20px;min-height:20px}#qr:empty{display:none}.url{font-family:var(--mono);font-size:11px;color:var(--ash);word-break:break-all;margin-top:12px}
+  .slotgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.slotc{border-top:1px solid #e2e2e233;padding:10px 0 12px;min-height:70px}.slotc h4{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--ash);margin-bottom:6px}
+  .chip{display:inline-block;font-family:var(--mono);font-size:12px;border:1px solid #e2e2e2aa;border-radius:2px!important;padding:5px 9px;margin:0 6px 6px 0;cursor:pointer;background:#000000a0}.chip:hover{border-color:var(--bone);background:var(--char)}.empty{font-family:var(--mono);font-size:12px;color:#b8bab9aa}
+  .ph3{font-family:var(--sans);font-size:30px;margin:0 0 4px}.ph3 small{font-size:12px;color:var(--ash);margin-left:10px}
+  #cd{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#000000a6;font-family:var(--sans);font-size:200px;color:var(--bone)}
+  .teambar{padding:0 25px 0 60px;margin-top:5vh}.teambar b{font-weight:400;font-family:var(--sans);font-size:clamp(46px,7vw,80px);line-height:.95;display:block;position:relative;width:max-content;padding-bottom:6px}.teambar b:after{content:"";position:absolute;left:0;bottom:0;height:1px;width:46%;background:var(--frost)}.teambar small{display:block;color:var(--ash);font-family:var(--mono);font-size:12px;margin-top:12px}
+  .podium{display:flex;justify-content:flex-start;align-items:flex-end;gap:0;margin:34px 25px 20px 60px;min-height:320px;border-bottom:1px solid #e2e2e266}.pod{width:250px;opacity:0;transform:translateY(30px);transition:all .6s}.pod.show{opacity:1;transform:none}
+  .pod .bl{border:1px solid #e2e2e266;border-bottom:0;margin-right:-1px;padding:16px;background:#000000b3;box-sizing:border-box;text-align:left}.pod.p1 .bl{height:290px;background:var(--char);border-color:var(--bone)}.pod.p2 .bl{height:240px}.pod.p3 .bl{height:200px}
+  .pod .n{font-family:var(--sans);font-size:80px;line-height:.8;color:var(--bone)}.pod .nm{font-family:var(--sans);font-size:26px;margin-top:14px;word-break:break-word}.pod .rl{font-family:var(--mono);font-size:12px;color:var(--ash);margin-top:4px}.pod .sc{font-family:var(--mono);font-size:12px;margin-top:12px}
+  .award{display:flex;gap:24px;align-items:baseline;border-top:1px solid #e2e2e266;border-bottom:1px solid #e2e2e266;padding:16px 0;margin:10px 25px 10px 60px;text-align:left}.award .t{font-family:var(--sans);font-size:30px;min-width:180px}
+  .more{padding:0 25px 50px 60px;text-align:left}.more h3{font-family:var(--sans);font-weight:400;font-size:26px;margin:24px 0 8px}
+  table.tb{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}.tb th{color:var(--ash);font-weight:400;text-align:left;border-bottom:1px solid #e2e2e266;padding:8px 6px}.tb td{padding:8px 6px;border-bottom:1px solid #e2e2e222}
+  .miss{border-top:1px solid #e2e2e233;padding:12px 0;font-size:17px}.miss em{display:block;font-style:normal;font-family:var(--mono);font-size:12px;color:var(--ash);margin-top:6px}
+  #confetti{position:fixed;inset:0;z-index:70;pointer-events:none}
+  #foot{background:#000;border-top:1px solid #e2e2e233}#foot button,#foot select{font-family:var(--mono);font-size:12px;color:#fff;background:var(--char);border:1px solid var(--frost);border-radius:2px;font-weight:400}#foot #q small{color:var(--ash);font-family:var(--mono);font-size:10px}#foot #miss{font-family:var(--sans);font-weight:400;font-size:16px}
+  body{background:#000}`));
   const ov=E_('div',`
-  <section class="view on" id="v-setup"><div class="vtop"><b>ศึกป้อมความรู้</b><span class="grow"></span></div><div class="vwrap">
-    <div class="vhero"><h1>ศึกป้อมความรู้</h1><p>เกมตอบคำถามทั้งห้อง นักเรียนผลัดกันบังคับตัวละคร ที่เหลือตอบคำถามเติมพลังให้ทีม</p></div>
-    <div class="two"><div class="card">
+  <section class="view on scrim" id="v-setup"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st on">01 ตั้งค่า</span><span class="st">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st">04 สรุปผล</span></div>
+    <div class="stack"><h1 class="big"><span>ศึก</span><span>ป้อม</span><span>ความรู้</span></h1>
+      <p class="sub">เกมตอบคำถามทั้งห้อง ผลัดกันบังคับ ที่เหลือตอบคำถามเติมพลัง</p>
       <div class="field"><span>ชุดคำถาม</span><select id="s-set"></select><small id="s-info"></small></div>
       <div class="field"><span>เวลาแข่ง</span><div class="seg" id="s-dur"><button data-v="240">4 นาที</button><button data-v="300" class="on">5 นาที</button><button data-v="360">6 นาที</button></div></div>
-      <div class="field"><span>เวลาคุมตัวละครต่อตา (ถ้ากลุ่มมีหลายคน)</span><div class="seg" id="s-ctl"><button data-v="30">30 วิ</button><button data-v="40" class="on">40 วิ</button><button data-v="60">60 วิ</button></div></div>
-      <button class="big" id="b-create" style="width:100%">สร้างห้อง</button><p id="s-err" style="color:#ff9a9a;margin-top:8px"></p></div>
-    <div class="card"><h3>กติกาสั้น ๆ</h3><ul class="rule">
-      <li><b>8 ตำแหน่ง</b> ทีมน้ำเงินกับทีมแดง ทีมละ 4 ตัวละคร นักเรียนเลือกตำแหน่งบนมือถือ</li>
-      <li><b>คนที่ได้คุม</b> ลากจอยเดินและกดตี ตัวละครล้มหรือครบเวลา สลับคนถัดไป</li>
-      <li><b>คนที่ไม่ได้คุม</b> ตอบคำถามบนมือถือ ตอบถูกเติมพลัง 20% พลังเต็มคนคุมกดสกิลใหญ่ได้</li>
-      <li><b>ตอบถูกครบ 14 ข้อ</b> ทีมได้ช้างศึกออกรบ</li><li><b>ตัวละครล้ม</b> ทั้งกลุ่มช่วยกันตอบเพื่อให้เกิดใหม่เร็วขึ้น</li>
-      <li><b>ชนะ</b> เมื่อทุบฐานศัตรูแตก หรือป้อมเหลือมากกว่าเมื่อหมดเวลา</li><li>ตำแหน่งที่ไม่มีคน คอมพิวเตอร์เล่นแทน</li></ul></div></div></div></section>
-  <section class="view" id="v-lobby"><div class="vtop"><b>ศึกป้อมความรู้</b><span class="grow"></span><button id="b-back">ตั้งค่าใหม่</button></div><div class="vwrap"><div class="two">
-    <div class="card joinbox"><h3>สแกนเพื่อเข้าร่วม</h3><div id="qr"></div><div class="code" id="l-code">....</div><div class="url" id="l-url"></div></div>
-    <div class="card"><h3>ผู้เล่นที่เข้ามาแล้ว <span id="l-count">0</span> คน</h3><div class="slotgrid" id="l-slots"></div><p class="empty" style="margin-top:10px">กดที่ชื่อเพื่อนำออกจากห้อง · ตำแหน่งที่ว่างคอมพิวเตอร์เล่นแทน</p>
-      <button class="big" id="b-start" style="width:100%;margin-top:14px">เริ่มเกม</button></div></div></div></section>
-  <section class="view" id="v-end"><div class="vtop"><b>ศึกป้อมความรู้ · สรุปผล</b><span class="grow"></span><button id="b-hl">ดูไฮไลท์</button><button id="b-again">เล่นอีกรอบ</button><button id="b-setup">ตั้งค่าใหม่</button></div>
-    <div class="vwrap" style="text-align:center"><div class="teambar" id="e-team"></div><div class="podium" id="podium"></div><div id="e-award"></div>
-    <button class="big" id="b-next">เปิดอันดับ 3 ▶</button><div id="e-more" hidden style="text-align:left;margin-top:26px"></div></div></section>
+      <div class="field"><span>เวลาคุมตัวละครต่อตา</span><div class="seg" id="s-ctl"><button data-v="30">30 วิ</button><button data-v="40" class="on">40 วิ</button><button data-v="60">60 วิ</button></div></div>
+      <div class="field" style="margin-top:26px"><button class="lg" id="b-create">สร้างห้อง</button></div><p id="s-err" class="cap" style="margin-top:10px"></p></div>
+    <ul class="rules"><li><b>8 ตำแหน่ง</b> <span>ทีมละ 4 ตัวละคร เลือกตำแหน่งบนมือถือ</span></li><li><b>คนที่ได้คุม</b> <span>ลากจอยเดินและกดตี ล้มหรือครบเวลา สลับคนถัดไป</span></li>
+      <li><b>คนที่ไม่ได้คุม</b> <span>ตอบคำถาม ถูกเติมพลัง 20% พลังเต็มกดสกิลใหญ่</span></li><li><b>ถูกครบ 14 ข้อ</b> <span>ทีมได้ช้างศึกออกรบ</span></li><li><b>ชนะ</b> <span>ทุบฐานแตก หรือป้อมเหลือมากกว่าเมื่อหมดเวลา</span></li></ul></section>
+  <section class="view scrim" id="v-lobby"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st">01 ตั้งค่า</span><span class="st on">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st">04 สรุปผล</span><button id="b-back">ตั้งค่าใหม่</button></div>
+    <div class="row2"><div><div class="cap">รหัสห้อง · ROOM</div><div class="code" id="l-code">....</div><div id="qr"></div><div class="url" id="l-url"></div></div>
+    <div><h2 class="ph3">ผู้เล่นที่เข้ามาแล้ว <small><span id="l-count">0</span> คน</small></h2><div class="slotgrid" id="l-slots"></div><p class="empty" style="margin:12px 0 20px">กดที่ชื่อเพื่อนำออกจากห้อง · ตำแหน่งที่ว่างคอมพิวเตอร์เล่นแทน</p><button class="lg" id="b-start">เริ่มเกม</button></div></div></section>
+  <section class="view solid" id="v-end"><div class="nav"><span class="logo"><i></i>ศึกป้อมความรู้</span><span class="st">01 ตั้งค่า</span><span class="st">02 ล็อบบี้</span><span class="st">03 เล่น</span><span class="st on">04 สรุปผล</span><button id="b-hl">ดูไฮไลท์</button><button id="b-again">เล่นอีกรอบ</button><button id="b-setup">ตั้งค่าใหม่</button></div>
+    <div class="teambar" id="e-team"></div><div class="podium" id="podium"></div><div id="e-award"></div><div style="margin:0 25px 0 60px"><button class="lg" id="b-next">เปิดอันดับ 3</button></div><div class="more" id="e-more" hidden></div></section>
   <div id="cd" hidden>3</div><canvas id="confetti"></canvas>`);
   document.body.appendChild(ov);
   const show=id=>{ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id)); };
@@ -1945,11 +1957,11 @@ function hostMain(){
     if(window.QRCode) return mk_(); const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload=mk_; document.head.appendChild(s); }
   function lobbyDraw(){
     $('l-count').textContent=Object.keys(players).length;
-    $('l-slots').innerHTML=G.map((q,i)=>'<div class="slotc '+(q.team?'r':'')+'"><h4>'+slotName(i)+'</h4>'+(q.members.map(id=>'<span class="chip" data-id="'+id+'">'+esc(nameOf(id))+(players[id]&&players[id].off?' (หลุด)':'')+'</span>').join('')||'<span class="empty">ว่าง (คอมเล่นแทน)</span>')+'</div>').join('');
+    $('l-slots').innerHTML=G.map((q,i)=>'<div class="slotc"><h4>'+String(i+1).padStart(2,'0')+' · '+slotName(i)+'</h4>'+(q.members.map(id=>'<span class="chip" data-id="'+id+'">'+esc(nameOf(id))+(players[id]&&players[id].off?' (หลุด)':'')+'</span>').join('')||'<span class="empty">ว่าง (คอมเล่นแทน)</span>')+'</div>').join('');
   }
   $('l-slots').onclick=e=>{ const c=e.target.closest('.chip'); if(c&&confirm('นำ '+c.textContent+' ออกจากห้อง?')) Net.remove(R+'/players/'+c.dataset.id); };
   function startGame(){
-    SND.unlock(); phase='play'; show(''); foot.style.display=''; resize(); gameT=0; ST={}; RES=null; results=null; wasOver=false;
+    SND.unlock(); newMatch(); phase='play'; show(''); foot.style.display=''; resize(); gameT=0; ST={}; RES=null; results=null; wasOver=false;
     if(R) Net.update(R+'/meta',{phase:'play'}); $('cd').hidden=false; cdT=3.2; label();
   }
   $('b-create').onclick=createRoom;
@@ -1983,10 +1995,10 @@ function hostMain(){
   function showEnd(){
     results=compute(); phase='end'; show('v-end'); foot.style.display='none'; step_=0;
     const r=results, col=r.win?'#8f2434':'#24468f';
-    $('e-team').style.background=col; $('e-team').innerHTML='ทีม'+TEAMNAME[r.win]+'ชนะ!<small>ตอบถูกรวม ทีมน้ำเงิน '+r.ok[0]+' ข้อ · ทีมแดง '+r.ok[1]+' ข้อ · ผู้เล่นทั้งหมด '+r.rows.length+' คน</small>';
+    $('e-team').innerHTML='<b>ทีม'+TEAMNAME[r.win]+'ชนะ</b><small>ตอบถูกรวม ทีมน้ำเงิน '+r.ok[0]+' ข้อ · ทีมแดง '+r.ok[1]+' ข้อ · ผู้เล่นทั้งหมด '+r.rows.length+' คน</small>';
     const pods=[r.rows[1],r.rows[0],r.rows[2]], cls=['p2','p1','p3'], nn=[2,1,3];
     $('podium').innerHTML=pods.map((p,i)=>p?'<div class="pod '+cls[i]+'" data-n="'+nn[i]+'"><div class="bl"><div class="n">'+nn[i]+'</div><div class="nm">'+esc(p.name)+'</div><div class="rl">'+slotName(p.slot)+'</div><div class="sc">'+p.score+' คะแนน</div></div></div>':'<div class="pod"></div>').join('');
-    $('e-award').innerHTML=''; $('e-more').hidden=true; $('b-next').style.display=''; $('b-next').textContent=r.rows.length?'เปิดอันดับ '+Math.min(3,r.rows.length)+' ▶':'ดูข้อที่ตอบผิดบ่อย ▶';
+    $('e-award').innerHTML=''; $('e-more').hidden=true; $('b-next').style.display=''; $('b-next').textContent=r.rows.length?'เปิดอันดับ '+Math.min(3,r.rows.length):'ดูข้อที่ตอบผิดบ่อย';
     if(!r.rows.length) $('podium').innerHTML='<p class="empty" style="font-size:22px;align-self:center">รอบนี้ไม่มีผู้เล่นจริง คอมพิวเตอร์เล่นทั้งหมด</p>';
     RES={}; r.rows.forEach(p=>{ RES[p.id]={rank:p.rank,total:r.rows.length,score:p.score,right:p.right,answered:p.answered,kills:p.kills,skills:p.skills,dmg:Math.round(p.dmg),won:p.team===r.win,aw:r.awards.filter(w=>w.id===p.id).map(w=>w.title)}; });
     lastSnap=''; for(const id in P) P[id].last='';
@@ -1994,21 +2006,29 @@ function hostMain(){
   function nextReveal(){
     const r=results, order=[3,2,1].filter(n=>r.rows[n-1]); const total=order.length;
     if(step_<total){ const n=order[step_]; const el=$('podium').querySelector('[data-n="'+n+'"]'); if(el) el.classList.add('show'); n===1?(SND.win(r.win),confetti()):SND.turn(); step_++;
-      $('b-next').textContent=step_<total?'เปิดอันดับ '+order[step_]+' ▶':(r.awards.length?'ประกาศรางวัลพิเศษ ▶':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด ▶'); return; }
+      $('b-next').textContent=step_<total?'เปิดอันดับ '+order[step_]:(r.awards.length?'ประกาศรางวัลพิเศษ':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด'); return; }
     const ai=step_-total;
-    if(ai<r.awards.length){ const w=r.awards[ai]; $('e-award').innerHTML='<div class="award"><div class="t">'+w.title+'</div><div><div style="font-size:28px;font-weight:bold">'+esc(w.name)+'</div><div style="color:#aab0d8">'+w.desc+' · '+w.val+'</div></div></div>'; SND.turn(); confetti(60); step_++;
-      $('b-next').textContent=ai+1<r.awards.length?'รางวัลถัดไป ▶':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด ▶'; return; }
+    if(ai<r.awards.length){ const w=r.awards[ai]; $('e-award').innerHTML='<div class="award"><div class="t">'+w.title+'</div><div><div style="font-size:26px">'+esc(w.name)+'</div><div class="cap">'+w.desc+' · '+w.val+'</div></div></div>'; SND.turn(); confetti(60); step_++;
+      $('b-next').textContent=ai+1<r.awards.length?'รางวัลถัดไป':'ดูข้อที่ตอบผิดบ่อยและตารางทั้งหมด'; return; }
     $('e-award').innerHTML=''; $('b-next').style.display='none'; $('e-more').hidden=false;
-    $('e-more').innerHTML='<div class="card"><h3>ข้อที่ตอบผิดบ่อย</h3>'+(r.missed.map((m,i)=>'<div class="miss">'+(i+1)+'. '+esc(m.text)+' <small>(ผิด '+m.wrong+' ครั้ง)</small><em>เฉลย: '+esc(m.ans)+'</em></div>').join('')||'<p class="empty">ยังไม่มีข้อที่ตอบผิด</p>')+'</div>'
-      +'<div class="card" style="margin-top:16px"><h3>ตารางคะแนนทั้งหมด</h3><table class="tb"><tr><th>#</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>คะแนน</th><th>ตอบถูก</th><th>ล้มศัตรู</th><th>สกิล</th><th>ทุบป้อม</th></tr>'
-      +r.rows.map(p=>'<tr><td><b>'+p.rank+'</b></td><td><b>'+esc(p.name)+'</b></td><td>'+slotName(p.slot)+'</td><td><b>'+p.score+'</b></td><td>'+p.right+'/'+p.answered+'</td><td>'+p.kills+'</td><td>'+p.skills+'</td><td>'+Math.round(p.dmg)+'</td></tr>').join('')+'</table></div>';
+    $('e-more').innerHTML='<h3>ข้อที่ตอบผิดบ่อย</h3>'+(r.missed.map((m,i)=>'<div class="miss">'+(i+1)+'. '+esc(m.text)+' <small>(ผิด '+m.wrong+' ครั้ง)</small><em>เฉลย: '+esc(m.ans)+'</em></div>').join('')||'<p class="empty">ยังไม่มีข้อที่ตอบผิด</p>')
+      +'<h3>ตารางคะแนนทั้งหมด</h3><table class="tb"><tr><th>#</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>คะแนน</th><th>ตอบถูก</th><th>ล้มศัตรู</th><th>สกิล</th><th>ทุบป้อม</th></tr>'
+      +r.rows.map(p=>'<tr><td><b>'+p.rank+'</b></td><td><b>'+esc(p.name)+'</b></td><td>'+slotName(p.slot)+'</td><td><b>'+p.score+'</b></td><td>'+p.right+'/'+p.answered+'</td><td>'+p.kills+'</td><td>'+p.skills+'</td><td>'+Math.round(p.dmg)+'</td></tr>').join('')+'</table>';
   }
   $('b-next').onclick=nextReveal;
   let confs=[], confRaf=0;
-  function confetti(n){ const cv2=$('confetti'); cv2.width=innerWidth; cv2.height=innerHeight; const c2=cv2.getContext('2d'), cols=['#ffd23f','#4b8bff','#ff5c6c','#7be09a','#fff'];
+  function confetti(n){ const cv2=$('confetti'); cv2.width=innerWidth; cv2.height=innerHeight; const c2=cv2.getContext('2d'), cols=['#ffffff','#e2e2e2','#b8bab9','#444345','#ffffff'];
     for(let i=0;i<(n||160);i++) confs.push({x:Math.random()*cv2.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:5+Math.random()*6,c:cols[i%5],a:Math.random()*6,va:(Math.random()-.5)*.3});
     if(confRaf) return; const loop=()=>{ c2.clearRect(0,0,cv2.width,cv2.height); confs=confs.filter(p=>p.y<cv2.height+20); for(const p of confs){ p.x+=p.vx; p.y+=p.vy; p.a+=p.va; c2.save(); c2.translate(p.x,p.y); c2.rotate(p.a); c2.fillStyle=p.c; c2.fillRect(-p.r/2,-p.r/4,p.r,p.r/2); c2.restore(); } confRaf=confs.length?requestAnimationFrame(loop):0; }; confRaf=requestAnimationFrame(loop); }
-  phase='setup'; foot.style.display='none';
+  /* ฉากหลังหน้าตั้งค่า/ล็อบบี้: คอมพิวเตอร์เล่นเองทั้ง 8 ตัว */
+  let demoEnd=0;
+  function demo(a,dt){
+    if(a.over){ demoEnd+=dt; a.endT+=dt; if(demoEnd>7){ demoEnd=0; newMatch(); return; } }
+    const sv=G.map(q=>q.members), pl=playing; G.forEach(q=>q.members=[]); playing=!a.over; frameDt=dt; if(!a.over){ clock+=dt; step(dt); }
+    c=g; g.setTransform(1,0,0,1,0,0); g.fillStyle='#000'; g.fillRect(0,0,W,Ht); world(a,0,-Ht*.26,W,Ht*1.26,true);
+    playing=pl; G.forEach((q,i)=>q.members=sv[i]);
+  }
+  phase='setup'; foot.style.display='none'; newMatch(); label();
 
   window.__host={ get phase(){ return phase; }, get results(){ return results; }, stat, showEnd, get room(){ return room; }, get G(){ return G; }, get P(){ return P; }, heroOf, close:()=>R&&Net.remove(R) };
 }
@@ -2017,6 +2037,7 @@ function hostMain(){
 function phoneMain(){
   Net.init();
   $('phone').remove();
+  document.head.appendChild(E_('style',`#ph{background:#000!important;font-family:Inter,'Leelawadee UI',Tahoma,sans-serif;font-weight:400}#ph h2{font-weight:400;font-size:40px;line-height:.95;margin:30px 0 18px;text-align:left}#ph input{background:#000;border:1px solid #e2e2e2;border-radius:2px;font-size:18px;text-align:left}#ph button{background:#444345;border:1px solid #e2e2e2;border-radius:2px;font-size:14px;font-weight:400;letter-spacing:-.02em}#ph .slots button.red{background:#444345}#ph .slots button.on{background:#fff;color:#000}#pbar{background:#000;border:1px solid #e2e2e2;border-radius:2px}#pbar i{background:#fff}#pbar b{color:#888;mix-blend-mode:difference;color:#fff}#ph #pa button.good{background:#fff;color:#000}#ph #pa button.bad{background:#000;color:#b8bab9;text-decoration:line-through}#view canvas{border:1px solid #e2e2e2;border-radius:2px}#turn{background:#fff;color:#000;border-radius:0}#stick{background:transparent;border:1px solid #e2e2e2}#knob{background:#fff}#ph #psk.ready{background:#fff;color:#000}#je{color:#b8bab9!important}#ph #cap{color:#b8bab9}#ph #pn{color:#fff}`));
   const store=sessionStorage, pid=store.getItem('fw-pid')||'p'+Math.random().toString(36).slice(2,9); store.setItem('fw-pid',pid);
   const ph=E_('div',`<div id="join"><h2>ศึกป้อมความรู้</h2><input id="jc" inputmode="numeric" maxlength="4" placeholder="รหัสห้อง 4 ตัว"><input id="jn" maxlength="12" placeholder="ชื่อเล่น"><p style="margin-top:10px">เลือกตำแหน่ง</p><div class="slots" id="js"></div><p id="je" style="color:#ff9a9a"></p><button id="jgo" style="width:100%">เข้าห้อง</button></div>
     <div id="game" hidden><b id="who"></b> <button id="snd" style="padding:2px 10px;font-size:13px">เสียง: เปิด</button><div id="pbar"><i id="pw"></i><b id="pn"></b></div><p id="cap"></p>
@@ -2056,7 +2077,7 @@ function phoneMain(){
     if(S.pick>=0&&S.qn!==sndQ){ sndQ=S.qn; (S.pick===S.good?SND.correct:SND.wrong)(); }
     if(full&&!sndFull&&S.ctl) SND.ready(); sndFull=full;
     $('pw').style.width=S.power+'%'; $('pn').textContent='พลัง '+S.power+'%'; $('cap').textContent=S.play||S.phase==='lobby'||S.cap.startsWith('จบ')?S.cap:'รอครูกดเริ่ม';
-    { const r=S.res; $('res').hidden=!r; if(r) $('res').innerHTML='<h2 style="color:#ffe27a;margin-top:14px">'+(r.won?'ทีมคุณชนะ!':'จบเกมแล้ว')+'</h2><div style="font-size:54px;font-weight:bold">อันดับ '+r.rank+'</div><p>จากผู้เล่น '+r.total+' คน · <b>'+r.score+' คะแนน</b></p><p>ตอบถูก '+r.right+' จาก '+r.answered+' ข้อ<br>ล้มศัตรู '+r.kills+' ครั้ง · ใช้สกิล '+r.skills+' ครั้ง</p>'+(r.aw&&r.aw.length?'<p style="color:#ffe27a;font-size:22px">รางวัล: '+r.aw.join(' · ')+'</p>':''); }
+    { const r=S.res; $('res').hidden=!r; if(r) $('res').innerHTML='<h2 style="margin-top:14px">'+(r.won?'ทีมคุณชนะ!':'จบเกมแล้ว')+'</h2><div style="font-size:54px;font-weight:bold">อันดับ '+r.rank+'</div><p>จากผู้เล่น '+r.total+' คน · <b>'+r.score+' คะแนน</b></p><p>ตอบถูก '+r.right+' จาก '+r.answered+' ข้อ<br>ล้มศัตรู '+r.kills+' ครั้ง · ใช้สกิล '+r.skills+' ครั้ง</p>'+(r.aw&&r.aw.length?'<p style="color:#b8bab9;font-size:18px">รางวัล: '+r.aw.join(' · ')+'</p>':''); }
     $('ctl').hidden=!S.ctl||!S.play; $('ask').hidden=!$('ctl').hidden||!S.q||!S.play; $('pm').textContent=S.ctl?'':S.msg;
     if($('ctl').hidden){ pad(0,0); act.h=0; }
     const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full; s.textContent=full?'กดใช้ '+sk+'!':sk+' · รอเพื่อนเติมพลัง'; s.classList.toggle('ready',full);
