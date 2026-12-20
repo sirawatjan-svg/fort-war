@@ -22,21 +22,15 @@ button.on{background:#d9a441;color:#111a45}
 <div id="main"><div id="stage"><canvas id="c"></canvas></div><aside id="phone"><div class="scr"><h3>มือถือนักเรียน (จำลอง)</h3><p class="who">คุณ · กลุ่ม 1 · แทงค์น้ำเงิน</p><div class="bar"><i id="pw"></i><b id="pn"></b></div><p id="pq"></p><div id="pa"></div><p id="pm"></p><p class="lb">โหวตคำสั่ง <span id="po"></span></p><div class="vt"><button id="v_push"></button><button id="v_back"></button><button id="v_help"></button></div><p class="lb" id="cap"></p><button id="psk"></button></div></aside></div>
 <div id="foot"><div id="q"><small>ข้อที่ตอบผิดบ่อยที่สุด</small><div id="miss">ยังไม่มีข้อมูล</div></div>
 <select id="set"></select><button id="go"></button><button id="spd">เร่ง 3 เท่า</button><button id="az">ให้คอมตัดภาพเอง</button><button id="four">ดูรวม 4 จอ</button><button id="end">จบเกม</button><button id="new">เริ่มใหม่</button><button id="hl" class="on" hidden>ดูไฮไลท์</button><button id="rp" hidden>ดูซ้ำ</button><button id="hx" hidden>ออกจากไฮไลท์</button></div>
-<script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script><script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script>// ============================================================
-// ตั้งค่า Firebase — วางค่าจริงจาก Firebase Console ที่นี่
-// (Project settings → General → Your apps → SDK setup and configuration)
-// ตราบใดที่ยังเป็นค่า PASTE_... เกมจะรันใน "โหมดทดสอบในเครื่อง"
-// (เล่นได้หลายแท็บบนเครื่องเดียวกัน — ไว้ลองระบบก่อนตั้งค่า Firebase)
-// ============================================================
+<script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script><script crossorigin="anonymous" src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script>// ฐานข้อมูลของเกมศึกป้อมความรู้โดยเฉพาะ (สิงคโปร์) — ค่าเว็บแอปสาธารณะ ไม่ใช่รหัสลับ
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyC1wA3pAmEgj9G4R15D_ay057T-P8MvcGc",
-  authDomain: "ayutthaya-game.firebaseapp.com",
-  databaseURL: "https://ayutthaya-game-default-rtdb.firebaseio.com",
-  projectId: "ayutthaya-game",
-  storageBucket: "ayutthaya-game.firebasestorage.app",
-  messagingSenderId: "442772422256",
-  appId: "1:442772422256:web:e15fda9d9a7b68c0c73eb5",
-  measurementId: "G-4NE4Y3N3MB"
+  apiKey: "AIzaSyDcfk0FfCauiEQDqIi7BqLNQnm0RA-KZZw",
+  authDomain: "fort-war-sg.firebaseapp.com",
+  databaseURL: "https://fort-war-sg-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "fort-war-sg",
+  storageBucket: "fort-war-sg.firebasestorage.app",
+  messagingSenderId: "631662252734",
+  appId: "1:631662252734:web:89854046e3a69a704244ef"
 };
 
 // ============================================================
