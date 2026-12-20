@@ -1774,7 +1774,7 @@ function hostMain(){
   const botH=botThink;
   botThink=(u,dt)=>{
     const q=G.find(q=>q.team===u.team&&q.kind===u.kind), id=q&&ctrlId(q);
-    if(!id) return botH(u,dt);
+    if(!id||(acts[id]&&acts[id].ask&&live(q).length===1)) return botH(u,dt);
     const a=acts[id]||{}, ax=+a.x||0, ay=+a.y||0; let moved=false;
     if(Math.hypot(ax,ay)>.2&&!(u.cast&&u.cast.skill)){ moved=move(u,ax,ay,210,dt); if(moved) u.cast=null; }
     if(!moved&&a.h) attack(u);
@@ -1806,11 +1806,11 @@ function hostMain(){
   function pl(id){ let p=P[id]; if(!p){ p=P[id]={sk:acts[id]&&acts[id].sk||0,right:0,next:0,last:'',ready:false}; newQ(p); } return p; }
   function fromPhones(){
     for(const id in players){
-      const q=G[players[id].slot]; if(!q) continue; const p=pl(id), a=acts[id]||{}, u=heroOf(q), ctl=ctrlId(q)===id&&u&&u.hp>0;
+      const q=G[players[id].slot]; if(!q) continue; const p=pl(id), a=acts[id]||{}, u=heroOf(q), asking=!!a.ask&&live(q).length===1, ctl=ctrlId(q)===id&&u&&u.hp>0&&!asking;
       if((a.sk||0)!==p.sk){ p.sk=a.sk||0; if(ctl&&playing) fire(q,nameOf(id),id); }
       if(!ctl&&playing&&!arenas[0].over&&p.pick<0&&a.n===p.qn&&a.i>=0&&a.i<4){
         p.pick=a.i; p.good=p.q.correct; p.next=nowT+1.6;
-        if(a.i===p.q.correct){ p.right++; stat(id).right++; correct(q); p.msg='ถูก! เติมพลังให้'+ROLE[q.kind]+' +20%'; }
+        if(a.i===p.q.correct){ p.right++; stat(id).right++; if(live(q).length===1) q.power=Math.min(100,q.power+14); correct(q); p.msg='ถูก! เติมพลังให้'+ROLE[q.kind]+' +'+(live(q).length===1?34:20)+'%'; }
         else { const s=qstat.get(p.q.text)||{wrong:0}; s.wrong++; stat(id).wrong++; qstat.set(p.q.text,s); q.streak=0; p.msg='ยังไม่ถูก ข้อต่อไปเอาใหม่'; }
       }
       if(p.pick>=0&&nowT>p.next) newQ(p);
@@ -1818,10 +1818,10 @@ function hostMain(){
   }
   function toPhones(){
     for(const id in players){
-      const q=G[players[id].slot]; if(!q) continue; const p=pl(id), u=heroOf(q), dead=!u||u.hp<=0, c=ctrlId(q), ctl=c===id&&!dead, L=live(q);
+      const q=G[players[id].slot]; if(!q) continue; const p=pl(id), u=heroOf(q), dead=!u||u.hp<=0, c=ctrlId(q), L=live(q), solo=L.length===1, asking=solo&&!!(acts[id]&&acts[id].ask), ctl=c===id&&!dead&&!asking;
       const wait=(L.indexOf(id)-L.indexOf(c)+L.length)%L.length, over=arenas[0].over;
-      const o={slot:players[id].slot,play:playing,phase,res:phase==='end'&&RES&&RES[id]?RES[id]:null,ctl:ctl&&!over,turn:q.turn,power:q.power,uid:u?u.id||0:0,
-        cap:phase==='lobby'?'รอครูเริ่มเกม · กลุ่มของคุณมี '+q.members.length+' คน':over?'จบเกมแล้ว · คุณตอบถูก '+p.right+' ข้อ':ctl?'ตาคุณคุม'+(L.length>1?' · เหลือ '+Math.max(0,Math.ceil(CTL-(gameT-q.since)))+' วิ':''):
+      const o={solo,slot:players[id].slot,play:playing,phase,res:phase==='end'&&RES&&RES[id]?RES[id]:null,ctl:ctl&&!over,turn:q.turn,power:q.power,uid:u?u.id||0:0,
+        cap:phase==='lobby'?'รอครูเริ่มเกม · กลุ่มของคุณมี '+q.members.length+' คน':over?'จบเกมแล้ว · คุณตอบถูก '+p.right+' ข้อ':asking&&!dead?'คอมเล่นแทนอยู่ · ตอบถูกเติมพลังอันติ '+q.power+'%':ctl?'ตาคุณคุม'+(L.length>1?' · เหลือ '+Math.max(0,Math.ceil(CTL-(gameT-q.since)))+' วิ':''):
           (dead?'ตัวละครล้ม เกิดใหม่ใน '+Math.ceil(u?u.wait:0)+' วิ':(c?nameOf(c):'คอม')+' กำลังคุม')+(wait?' · อีก '+wait+' คิวถึงตาคุณ':''),
         qn:p.qn,q:ctl||over?'':p.q.text,o:[p.q.a,p.q.b,p.q.c,p.q.d],pick:p.pick,good:p.good,msg:p.msg};
       const s=JSON.stringify(o); if(s!==p.last){ p.last=s; Net.set(R+'/screen/'+id,o); }
@@ -2222,7 +2222,10 @@ function phoneMain(){
     { const r=S.res; $('res').hidden=!r; if(r) $('res').innerHTML='<h2 style="margin-top:14px">'+(r.won?'ทีมคุณชนะ!':'จบเกมแล้ว')+'</h2><div style="font-size:54px;font-weight:bold">อันดับ '+r.rank+'</div><p>จากผู้เล่น '+r.total+' คน · <b>'+r.score+' คะแนน</b></p><p>ตอบถูก '+r.right+' จาก '+r.answered+' ข้อ<br>ล้มศัตรู '+r.kills+' ครั้ง · ใช้สกิล '+r.skills+' ครั้ง</p>'+(r.aw&&r.aw.length?'<p style="color:#b8bab9;font-size:18px">รางวัล: '+r.aw.join(' · ')+'</p>':''); }
     $('ctl').hidden=!S.ctl||!S.play; $('ask').hidden=!$('ctl').hidden||!S.q||!S.play; $('pm').textContent=S.ctl?'':S.msg;
     if($('ctl').hidden){ pad(0,0); act.h=0; }
-    const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full; s.textContent=full?'กดใช้\n'+sk:sk+'\nรอพลัง'; s.classList.toggle('ready',full);
+    const k=slotName(me.slot), s=$('psk'), sk=SKN[HERO[me.slot%4]]; s.disabled=!full&&!S.solo; s.textContent=full?'กดใช้\n'+sk:S.solo?'ตอบคำถาม\nชาร์จอันติ '+S.power+'%':sk+'\nรอพลัง';
+    { let bk=$('back'); if(!bk){ bk=document.createElement('button'); bk.id='back'; bk.textContent='‹ กลับไปคุมตัวละคร'; bk.style.cssText='width:auto;align-self:center;margin:0 0 4px;padding:5px 16px;font-size:14px'; $('ask').before(bk); bk.onclick=()=>{ act.ask=0; send(); bk.hidden=true; }; }
+      if(!S.play) act.ask=0; bk.hidden=!(act.ask&&S.play&&!S.ctl);
+      if(act.ask&&full&&!window.__bk) window.__bk=setTimeout(()=>{ window.__bk=0; act.ask=0; send(); },1200); } s.classList.toggle('ready',full);
     if($('pa').dataset.n!==String(S.qn)){ $('pa').dataset.n=S.qn; $('pq').textContent=S.q; const box=$('pa'); box.textContent='';
       (S.o||[]).forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{ if(S.pick>=0||act.n===S.qn) return; act.n=S.qn; act.i=i; b.classList.add('on'); [...box.children].forEach(o=>{ if(o!==b) o.style.opacity=.45; }); $('cap').textContent='ส่งคำตอบแล้ว กำลังตรวจ…'; send(); SND.click(); }; box.appendChild(b); }); }
     else if(S.q) $('pq').textContent=S.q;
@@ -2264,9 +2267,9 @@ function phoneMain(){
   const st=$('stick'), set_=e=>{ const r=st.getBoundingClientRect(); let x=(e.clientX-r.left)/r.width*2-1, y=(e.clientY-r.top)/r.height*2-1; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;} pad(x,y); };
   st.onpointerdown=e=>{ sid=e.pointerId; st.setPointerCapture(sid); set_(e); }; st.onpointermove=e=>{ if(e.pointerId===sid) set_(e); }; st.onpointerup=st.onpointercancel=()=>{ sid=null; pad(0,0); };
   const hb=$('hit'); hb.onpointerdown=e=>{ hb.setPointerCapture(e.pointerId); act.h=1; send(); }; hb.onpointerup=hb.onpointercancel=()=>act.h=0;
-  function send(){ if(!R) return; const s=JSON.stringify(act); if(s!==sent){ sent=s; Net.set(R+'/acts/'+pid,{...act}); } }
+  function send(){ if(!R) return; const s=JSON.stringify(act); if(s!==sent){ sent=s; const t0=performance.now(), pr=Net.set(R+'/acts/'+pid,{...act}); if(pr&&pr.then) pr.then(()=>window.__rtt=Math.round(performance.now()-t0)); } }
   setInterval(send,60);
-  $('psk').onpointerdown=()=>{ if($('psk').disabled) return; act.sk++; setTimeout(send,0); SND.press(); SND.skill(HERO[me.slot%4]); };
+  $('psk').onpointerdown=()=>{ if($('psk').disabled) return; if(S.power<100){ if(S.solo){ act.ask=1; $('psk').textContent='กำลังเปิด\nคำถาม…'; send(); } return; } act.sk++; setTimeout(send,0); SND.press(); SND.skill(HERO[me.slot%4]); };
   $('rot').onclick=wide; matchMedia('(orientation:portrait)').addEventListener('change',()=>{ pad(0,0); act.h=0; });
   window.__phone={ get S(){ return S; }, get my(){ return myU; }, act };
 }
@@ -2289,7 +2292,7 @@ if(PHONE) { const errs=[]; addEventListener('error',e=>errs.push(String(e.messag
 const probe=src=>{ if(!src) return 'ไม่มี'; try{ const t=document.createElement('canvas'); t.width=t.height=16; const x=t.getContext('2d'); if(!x) return 'ctx!'; x.drawImage(src,0,0,16,16); const d=x.getImageData(0,0,16,16).data; for(let i=3;i<d.length;i+=4) if(d[i]) return 'ok'; return 'ว่าง('+src.width+'x'+src.height+')'; }catch(e){ return 'ERR '+e.name; } };
 const el=document.createElement('div'); el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:60;font:11px sans-serif;color:#fff;background:#000a;padding:2px 8px;border-radius:6px;pointer-events:none;white-space:nowrap'; document.body.appendChild(el);
 const os=(navigator.userAgent.match(/OS (\\d+[_.]\\d+)|Android (\\d+)/)||[''])[0];
-const run=()=>{ const h=H2.tank&&H2.tank.idle&&H2.tank.idle[0]; el.style.whiteSpace='normal'; el.style.width='max-content'; el.style.maxWidth='94vw'; el.textContent='v4 · จอ '+probe(document.querySelector('#view canvas'))+' · เฟรม '+__fr+' · ข้อมูลสนาม '+__sn+' · ฉาก '+probe(bg)+' · ป้อม '+probe(SPR['0tower'])+' · ตัว '+probe(h)+' · '+os+(__fwe.length?' · '+__fwe.slice(0,2).join(' | '):''); }; run(); setInterval(run,3000); }
+const run=()=>{ const h=H2.tank&&H2.tank.idle&&H2.tank.idle[0]; el.style.whiteSpace='normal'; el.style.width='max-content'; el.style.maxWidth='94vw'; const fps=Math.round((__fr-(window.__f0||0))/3); window.__f0=__fr; el.textContent='v5 · ลื่น '+fps+' ภาพ/วิ · เน็ต '+(window.__rtt??'-')+' ms · จอ '+probe(document.querySelector('#view canvas'))+' · เฟรม '+__fr+' · ข้อมูลสนาม '+__sn+' · ฉาก '+probe(bg)+' · ป้อม '+probe(SPR['0tower'])+' · ตัว '+probe(h)+' · '+os+(__fwe.length?' · '+__fwe.slice(0,2).join(' | '):''); }; run(); setInterval(run,3000); }
 if(!PHONE){ const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)']))); let end=0; w.onmessage=()=>{ const n=performance.now(); if(n-end>30&&(document.hidden||n-lastRaf>250)){ loop(n,true); end=performance.now(); } }; }
 
 </script></body></html>
